@@ -232,9 +232,9 @@ input[type=range]:focus-visible::-webkit-slider-thumb{outline:3px solid var(--co
     <section class="panel hidden" id="guessPanel">
       <div class="eyebrow"><span id="gRound">Round 1 of 5</span><span class="mult" id="gMult">×1</span><span class="mode-tag hidden" id="gPractice">Practice</span><span class="mode-tag hidden" id="gHard" style="background:var(--ink);color:var(--accent)">Hard</span></div>
       <div class="pair">
-        <div class="place"><span class="sw a"></span><span id="gFrom">Dublin</span><span class="co" id="gFromCo">Co. Dublin</span></div>
+        <div class="place"><span class="sw a"></span><span id="gFrom">Dublin City</span><span class="co" id="gFromCo">Co. Dublin</span></div>
         <div class="arrow">→</div>
-        <div class="place"><span class="sw b"></span><span id="gTo">Cork</span><span class="co" id="gToCo">Co. Cork</span></div>
+        <div class="place"><span class="sw b"></span><span id="gTo">Cork City</span><span class="co" id="gToCo">Co. Cork</span></div>
       </div>
       <div class="q">How long's the drive?</div>
       <div class="readout">
@@ -345,7 +345,9 @@ const BAND_COLOR = { g: "var(--s-green)", y: "var(--s-yellow)", o: "var(--s-oran
 function toast(msg){ const t = $("toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove("show"), 2200); }
 
 /* ---------------- data ---------------- */
-const P = DATA.places.map((p, i) => ({ i, name: p[0], county: p[1], tier: p[2], x: p[3], y: p[4], ni: p[5] }));
+const CITY = new Set(["Dublin","Cork","Galway","Limerick","Derry","Waterford","Kilkenny","Armagh"]);
+const placeName = (n, c) => n !== c ? n : n + (CITY.has(n) ? " City" : " Town");
+const P = DATA.places.map((p, i) => ({ i, name: placeName(p[0], p[1]), county: p[1], tier: p[2], x: p[3], y: p[4], ni: p[5] }));
 const NODES = P.map(p => [p.x, p.y]).concat(DATA.junctions);
 function pairData(a, b){ const k = a < b ? `${a}-${b}` : `${b}-${a}`; const d = DATA.pairs[k]; if (!d) return null; let path = d[3].slice(); if (a > b) path.reverse(); return { a, b, mins: d[0], km: d[1], flags: d[2], path }; }
 
