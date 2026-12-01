@@ -166,6 +166,10 @@ input[type=range]:focus-visible::-webkit-slider-thumb{outline:3px solid var(--co
 .toggle input::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:transform .2s}
 .toggle input:checked{background:var(--ink)}.toggle input:checked::after{transform:translateX(20px);background:var(--accent)}
 .toggle input:focus-visible{outline:3px solid var(--coral);outline-offset:2px}
+.mapbtn{position:absolute;right:10px;bottom:10px;display:flex;align-items:center;gap:8px;background:rgba(13,43,35,.88);color:var(--card);font-weight:900;font-size:13px;padding:8px 12px 8px 10px;border-radius:999px;min-height:40px;backdrop-filter:blur(4px)}
+.mapbtn i{display:block;width:30px;height:18px;border-radius:999px;background:#4a6a5f;position:relative;transition:background .2s}
+.mapbtn i::after{content:"";position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:#fff;transition:transform .2s}
+.mapbtn[aria-pressed=true] i{background:var(--accent)}.mapbtn[aria-pressed=true] i::after{transform:translateX(12px)}
 .mode-tag{display:inline-block;background:var(--coral);color:#fff;border-radius:999px;padding:2px 8px;font-size:11px;font-weight:900;letter-spacing:.5px;text-transform:uppercase}
 @media (prefers-reduced-motion: reduce){*{animation-duration:.01ms !important;transition-duration:.01ms !important}}
 @media (max-width:380px){.time{font-size:44px;min-width:170px}.place{font-size:21px}}
@@ -204,6 +208,7 @@ input[type=range]:focus-visible::-webkit-slider-thumb{outline:3px solid var(--co
     <div class="roundchip" id="roundDots"></div>
     <div class="scorechip hidden" id="scoreChip">Score <span id="scoreChipN">0</span></div>
     <div class="maphint hidden" id="mapHint">Typical off-peak drive</div>
+    <button class="mapbtn hidden" id="mapHardBtn" aria-pressed="false" aria-label="Hard mode: hide the two places on the map"><i></i>Hard mode</button>
   </div>
 
   <div class="side">
@@ -585,6 +590,7 @@ function startRound(){
   $("gMult").textContent = `×${WEIGHTS[G.round]}`;
   $("gPractice").classList.toggle("hidden", G.mode !== "practice");
   $("gHard").classList.toggle("hidden", !G.hard);
+  $("mapHardBtn").classList.remove("hidden"); $("mapHardBtn").setAttribute("aria-pressed", G.hard ? "true" : "false");
   $("gFrom").textContent = A.name; $("gTo").textContent = B.name;
   $("gFromCo").textContent = `Co. ${A.county}`; $("gToCo").textContent = `Co. ${B.county}`;
   setSlider(120);
@@ -596,6 +602,7 @@ function startRound(){
 async function lockIn(){
   if ($("lockBtn").disabled) return;
   $("lockBtn").disabled = true; $("lockBtn").textContent = "On the road…";
+  $("mapHardBtn").classList.add("hidden");
   const guess = +$("slider").value, d = G.pairs[G.round];
   const s = scoreFor(guess, d.mins);
   G.guesses.push(guess); G.scores.push(s);
@@ -641,7 +648,7 @@ function shareText(){
   const total = weightedTotal(G.scores);
   const sq = G.scores.map(s => BAND_EMOJI[band(s)]).join("");
   const url = SHARE_URL || (/^https?:/.test(location.protocol) ? location.origin + location.pathname : "");
-  const head = (G.mode === "daily" ? `Grand Spin #${G.num} 🚗` : "Grand Spin (practice) 🚗") + (G.hard ? " 🔥Hard" : "");
+  const head = (G.mode === "daily" ? `Grand Spin #${G.num} 🚗` : "Grand Spin (practice) 🚗") + (G.hard && G.hardAll !== false ? " 🔥Hard" : "");
   return `${head}\n${sq} ${total}/1000\n${G.scores.join(" · ")}` + (url ? `\n${url}` : "");
 }
 function showResults(){
@@ -707,7 +714,7 @@ function openStats(){
   $("statsModal").classList.remove("hidden");
 }
 function goHome(){
-  G = null; clearMap(); animateView(FULL, 600);
+  G = null; clearMap(); animateView(FULL, 600); $("mapHardBtn").classList.add("hidden");
   $("roundDots").innerHTML = ""; $("scoreChip").classList.add("hidden"); $("mapHint").classList.add("hidden");
   const t = todayInfo(); const saved = store.days && store.days[t.num];
   $("playDaily").textContent = saved && saved.g.length >= ROUNDS ? "See today's result" : saved && saved.g.length ? "Continue today's spin" : "Play today's spin";
@@ -731,6 +738,14 @@ function init(){
   syncHard(!!store.hard);
   $("hardToggle").addEventListener("change", e => syncHard(e.target.checked));
   $("hardToggle2").addEventListener("change", e => syncHard(e.target.checked));
+  $("mapHardBtn").onclick = () => {
+    if (!G || $("lockBtn").disabled) return;
+    const v = !G.hard; G.hard = v; if (!v) G.hardAll = false;
+    syncHard(v);
+    $("mapHardBtn").setAttribute("aria-pressed", v ? "true" : "false");
+    $("gHard").classList.toggle("hidden", !v);
+    showPair(G.pairs[G.round]);
+  };
   $("slider").addEventListener("input", e => setSlider(+e.target.value));
   $("minus").onclick = () => setSlider(+$("slider").value - 5);
   $("plus").onclick = () => setSlider(+$("slider").value + 5);
