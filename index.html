@@ -160,6 +160,12 @@ input[type=range]:focus-visible::-webkit-slider-thumb{outline:3px solid var(--co
 .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 .confetti{position:fixed;width:9px;height:14px;top:-20px;z-index:40;pointer-events:none;border-radius:2px;animation:fall linear forwards}
 @keyframes fall{to{transform:translate(var(--dx),110vh) rotate(var(--rot))}}
+.toggle{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:14px;padding:12px 14px;background:#f4ecd6;border-radius:16px;cursor:pointer;font-weight:800;color:#2c443a;font-size:15px}
+.toggle small{display:block;font-size:12px;font-weight:700;color:var(--muted)}
+.toggle input{appearance:none;-webkit-appearance:none;flex:none;width:50px;height:30px;border-radius:999px;background:#d9cfb3;position:relative;cursor:pointer;transition:background .2s;margin:0}
+.toggle input::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:transform .2s}
+.toggle input:checked{background:var(--ink)}.toggle input:checked::after{transform:translateX(20px);background:var(--accent)}
+.toggle input:focus-visible{outline:3px solid var(--coral);outline-offset:2px}
 .mode-tag{display:inline-block;background:var(--coral);color:#fff;border-radius:999px;padding:2px 8px;font-size:11px;font-weight:900;letter-spacing:.5px;text-transform:uppercase}
 @media (prefers-reduced-motion: reduce){*{animation-duration:.01ms !important;transition-duration:.01ms !important}}
 @media (max-width:380px){.time{font-size:44px;min-width:170px}.place{font-size:21px}}
@@ -213,12 +219,13 @@ input[type=range]:focus-visible::-webkit-slider-thumb{outline:3px solid var(--co
       </ul>
       <button class="btn alt" id="playDaily">Play today's spin</button>
       <button class="btn ghostbtn" id="playPractice">Practice (unlimited)</button>
+      <label class="toggle" for="hardToggle"><span>Hard mode<small>Hide the two places on the map until you lock in</small></span><input type="checkbox" id="hardToggle" role="switch"></label>
       <div class="foot"><b>How times are calculated:</b> typical off-peak, centre-to-centre drive times from real road routing (OpenStreetMap via OSRM), lightly calibrated against well-known journey times, so everyone gets the same answer. Real trips vary with traffic, tractors and tea stops.</div>
     </section>
 
     <!-- GUESS -->
     <section class="panel hidden" id="guessPanel">
-      <div class="eyebrow"><span id="gRound">Round 1 of 5</span><span class="mult" id="gMult">×1</span><span class="mode-tag hidden" id="gPractice">Practice</span></div>
+      <div class="eyebrow"><span id="gRound">Round 1 of 5</span><span class="mult" id="gMult">×1</span><span class="mode-tag hidden" id="gPractice">Practice</span><span class="mode-tag hidden" id="gHard" style="background:var(--ink);color:var(--accent)">Hard</span></div>
       <div class="pair">
         <div class="place"><span class="sw a"></span><span id="gFrom">Dublin</span><span class="co" id="gFromCo">Co. Dublin</span></div>
         <div class="arrow">→</div>
@@ -277,6 +284,7 @@ input[type=range]:focus-visible::-webkit-slider-thumb{outline:3px solid var(--co
       <li><b class="n">3</b>Scores are based on how far off you were in percentage terms, so 10 minutes off a 40-minute trip costs more than 10 minutes off a 4-hour trip.</li>
       <li><b class="n">4</b>Rounds are worth ×1, ×1, ×2, ×3, ×3, for a maximum of 1000. Everyone gets the same five spins each day.</li>
     </ul>
+    <label class="toggle" for="hardToggle2"><span>Hard mode<small>Hide the two places on the map until you lock in</small></span><input type="checkbox" id="hardToggle2" role="switch"></label>
     <div class="scale">
       <div style="background:var(--s-green)">🟩 85+</div><div style="background:var(--s-yellow)">🟨 60+</div><div style="background:var(--s-orange)">🟧 30+</div><div style="background:var(--s-red)">🟥 &lt;30</div>
     </div>
@@ -423,8 +431,9 @@ function labelSide(p, other){
   if (p.x > 270) s = -1; if (p.x < 60) s = 1;
   return s;
 }
-function showPair(d){
+function showPair(d, force){
   clearMap();
+  if (G && G.hard && !force) return animateView(FULL, 700);
   const A = P[d.a], B = P[d.b];
   P.forEach(p => { if (p !== A && p !== B) p.dot.classList.add("dim"); });
   el("line", { x1: A.x, y1: A.y, x2: B.x, y2: B.y, class: "straight", id: "straightLine" }, $("routeG"));
@@ -528,11 +537,11 @@ function dailyGame(){
   const t = todayInfo();
   const pairs = choosePairs(mulberry32(hashStr("grandspin-daily-" + t.key)));
   const saved = store.days && store.days[t.num];
-  return { mode: "daily", num: t.num, key: t.key, pairs, guesses: saved ? saved.g.slice() : [], scores: saved ? saved.s.slice() : [], round: saved ? saved.g.length : 0 };
+  return { mode: "daily", hard: !!store.hard, num: t.num, key: t.key, pairs, guesses: saved ? saved.g.slice() : [], scores: saved ? saved.s.slice() : [], round: saved ? saved.g.length : 0 };
 }
 function practiceGame(){
   const pairs = choosePairs(mulberry32((Math.random() * 2 ** 32) >>> 0));
-  return { mode: "practice", num: 0, pairs, guesses: [], scores: [], round: 0 };
+  return { mode: "practice", hard: !!store.hard, num: 0, pairs, guesses: [], scores: [], round: 0 };
 }
 function persistDaily(){
   if (G.mode !== "daily") return;
@@ -575,6 +584,7 @@ function startRound(){
   $("gRound").textContent = `Round ${G.round + 1} of ${ROUNDS}`;
   $("gMult").textContent = `×${WEIGHTS[G.round]}`;
   $("gPractice").classList.toggle("hidden", G.mode !== "practice");
+  $("gHard").classList.toggle("hidden", !G.hard);
   $("gFrom").textContent = A.name; $("gTo").textContent = B.name;
   $("gFromCo").textContent = `Co. ${A.county}`; $("gToCo").textContent = `Co. ${B.county}`;
   setSlider(120);
@@ -590,6 +600,7 @@ async function lockIn(){
   const s = scoreFor(guess, d.mins);
   G.guesses.push(guess); G.scores.push(s);
   persistDaily();
+  if (G.hard) await showPair(d, true);
   await driveRoute(d, guess);
   showReveal(d, guess, s);
   if (G.mode === "daily" && G.scores.length === ROUNDS) recordDailyComplete();
@@ -630,7 +641,7 @@ function shareText(){
   const total = weightedTotal(G.scores);
   const sq = G.scores.map(s => BAND_EMOJI[band(s)]).join("");
   const url = SHARE_URL || (/^https?:/.test(location.protocol) ? location.origin + location.pathname : "");
-  const head = G.mode === "daily" ? `Grand Spin #${G.num} 🚗` : "Grand Spin (practice) 🚗";
+  const head = (G.mode === "daily" ? `Grand Spin #${G.num} 🚗` : "Grand Spin (practice) 🚗") + (G.hard ? " 🔥Hard" : "");
   return `${head}\n${sq} ${total}/1000\n${G.scores.join(" · ")}` + (url ? `\n${url}` : "");
 }
 function showResults(){
@@ -716,6 +727,10 @@ function init(){
   $("playPractice").onclick = () => { G = practiceGame(); startRound(); };
   $("resPractice").onclick = () => { G = practiceGame(); startRound(); };
   $("homeBtn").onclick = goHome;
+  const syncHard = v => { store.hard = v; save(store); $("hardToggle").checked = $("hardToggle2").checked = v; };
+  syncHard(!!store.hard);
+  $("hardToggle").addEventListener("change", e => syncHard(e.target.checked));
+  $("hardToggle2").addEventListener("change", e => syncHard(e.target.checked));
   $("slider").addEventListener("input", e => setSlider(+e.target.value));
   $("minus").onclick = () => setSlider(+$("slider").value - 5);
   $("plus").onclick = () => setSlider(+$("slider").value + 5);
