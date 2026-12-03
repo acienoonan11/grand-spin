@@ -141,6 +141,30 @@ input[type=range]:focus-visible::-webkit-slider-thumb{outline:3px solid var(--co
 .next b{color:var(--ink);font-variant-numeric:tabular-nums}
 
 /* modal */
+.streak{display:flex;align-items:center;justify-content:center;gap:6px;font-weight:900;font-size:16px;margin:4px 0 2px}
+.streak.small{justify-content:flex-start;font-size:14px;color:var(--ink);margin-top:12px}
+.pct{text-align:center;font-weight:800;font-size:14px;color:#56695f;margin:2px 0 6px}
+.lgbtn{display:flex;align-items:center;justify-content:space-between;width:100%;padding:15px 18px;border-radius:18px;font-size:17px;font-weight:900;background:#f4ecd6;color:var(--ink);margin-top:10px;box-shadow:inset 0 0 0 3px var(--ink);text-transform:uppercase;letter-spacing:.4px}
+.lgbtn span:last-child{font-size:22px}
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0 12px}
+.tabs button{padding:12px;border-radius:14px;font-weight:900;font-size:15px;background:#f4ecd6;color:var(--ink)}
+.tabs button[aria-selected=true]{background:var(--ink);color:var(--accent)}
+.fld{display:block;margin-bottom:10px}
+.fld span{display:block;font-size:11px;font-weight:900;letter-spacing:.6px;text-transform:uppercase;color:var(--muted);margin-bottom:5px}
+.fld input{width:100%;font:inherit;font-size:16px;font-weight:800;color:var(--ink);background:#fff;border:3px solid var(--line);border-radius:14px;padding:12px 14px;outline:none}
+.fld input:focus{border-color:var(--ink)}
+.lglist{display:grid;gap:8px;margin-top:6px}
+.lgitem{display:flex;align-items:center;justify-content:space-between;width:100%;text-align:left;padding:13px 14px;border-radius:14px;background:#f4ecd6;color:var(--ink);font-weight:900;font-size:15px}
+.lgitem small{display:block;font-size:12px;color:var(--muted);font-weight:800}
+.lgsec{font-size:11px;font-weight:900;letter-spacing:.7px;text-transform:uppercase;color:var(--muted);margin:16px 0 4px}
+.board{display:grid;gap:5px;margin-top:8px}
+.board .br{display:grid;grid-template-columns:28px 1fr auto;gap:8px;align-items:center;background:#f4ecd6;border-radius:12px;padding:9px 12px;font-weight:800;font-size:15px}
+.board .br.me{background:var(--accent)}
+.board .br b{font-variant-numeric:tabular-nums;font-size:17px}
+.board .br i{font-style:normal;color:var(--muted);font-weight:900}
+.board .empty{color:var(--muted);font-weight:800;font-size:14px;padding:8px 2px}
+.lgcode{display:inline-block;background:var(--ink);color:var(--accent);font-weight:900;letter-spacing:2px;border-radius:10px;padding:3px 10px;font-size:15px}
+.linkbtn{background:none;color:var(--muted);font-weight:900;font-size:13px;text-decoration:underline;padding:8px 0;margin-top:6px}
 .modal{position:fixed;inset:0;background:rgba(5,20,15,.6);display:grid;place-items:center;padding:16px;z-index:50;animation:fade .2s both}
 @keyframes fade{from{opacity:0}to{opacity:1}}
 .modal .panel{max-width:440px;width:100%;max-height:90dvh;overflow:auto;animation:slideup .3s both}
@@ -182,6 +206,7 @@ input[type=range]:focus-visible::-webkit-slider-thumb{outline:3px solid var(--co
     <span>Grand Spin<small id="hdrSub">Daily #1</small></span>
   </button>
   <div class="hbtns">
+    <button class="icon-btn hidden" id="leagueBtn" aria-label="Leagues"><svg viewBox="0 0 24 24" fill="currentColor" width="20" height="20"><path d="M7 3h10v2h3v3a4 4 0 0 1-4 4h-.3A5 5 0 0 1 13 14.9V18h3v3H8v-3h3v-3.1A5 5 0 0 1 8.3 12H8a4 4 0 0 1-4-4V5h3zm0 4H6v1a2 2 0 0 0 1 1.7zm10 0v2.7A2 2 0 0 0 18 8V7z"/></svg></button>
     <button class="icon-btn" id="helpBtn" aria-label="How to play">?</button>
     <button class="icon-btn" id="statsBtn" aria-label="Statistics"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="3" y="12" width="4" height="9" rx="1.5"/><rect x="10" y="6" width="4" height="15" rx="1.5"/><rect x="17" y="3" width="4" height="18" rx="1.5"/></svg></button>
   </div>
@@ -224,6 +249,8 @@ input[type=range]:focus-visible::-webkit-slider-thumb{outline:3px solid var(--co
       </ul>
       <button class="btn alt" id="playDaily">Play today's spin</button>
       <button class="btn ghostbtn" id="playPractice">Practice (unlimited)</button>
+      <button class="lgbtn hidden" id="introLeagues"><span>Leagues</span><span>→</span></button>
+      <div class="streak small hidden" id="introStreak"></div>
       <label class="toggle" for="hardToggle"><span>Hard mode<small>Hide the two places on the map until you lock in</small></span><input type="checkbox" id="hardToggle" role="switch"></label>
       <div class="foot"><b>How times are calculated:</b> typical off-peak, centre-to-centre drive times from real road routing (OpenStreetMap via OSRM), lightly calibrated against well-known journey times, so everyone gets the same answer. Real trips vary with traffic, tractors and tea stops.</div>
     </section>
@@ -238,12 +265,12 @@ input[type=range]:focus-visible::-webkit-slider-thumb{outline:3px solid var(--co
       </div>
       <div class="q">How long's the drive?</div>
       <div class="readout">
-        <button class="nudge" id="minus" aria-label="Five minutes less">−</button>
+        <button class="nudge" id="minus" aria-label="One minute less">−</button>
         <div class="time" id="gTime" aria-live="polite">2<small>h</small> 00<small>m</small></div>
-        <button class="nudge" id="plus" aria-label="Five minutes more">+</button>
+        <button class="nudge" id="plus" aria-label="One minute more">+</button>
       </div>
       <div class="slider-wrap">
-        <input type="range" id="slider" min="10" max="360" step="5" value="120" aria-label="Your drive time guess">
+        <input type="range" id="slider" min="10" max="360" step="1" value="120" aria-label="Your drive time guess">
         <div class="ticks"><span>0h</span><span>1h</span><span>2h</span><span>3h</span><span>4h</span><span>5h</span><span>6h</span></div>
       </div>
       <button class="btn" id="lockBtn">Lock it in</button>
@@ -269,9 +296,12 @@ input[type=range]:focus-visible::-webkit-slider-thumb{outline:3px solid var(--co
       <div class="eyebrow" id="resEyebrow" style="justify-content:center">Daily spin #1 · complete</div>
       <div class="total"><span class="n" id="resTotal">0</span><span class="of">/1000</span></div>
       <div class="rank" id="resRank"></div>
+      <div class="streak hidden" id="resStreak"></div>
+      <div class="pct hidden" id="resPct"></div>
       <div class="rows" id="resRows"></div>
       <div class="sharebox" id="shareBox"></div>
       <button class="btn alt" id="shareBtn">Copy result to share</button>
+      <button class="lgbtn hidden" id="resLeagues"><span>Leagues</span><span>→</span></button>
       <button class="btn ghostbtn" id="resPractice">Play practice round</button>
       <div class="next" id="nextDaily">Next daily spin in <b id="countdown">--:--:--</b></div>
       <div class="foot">Times are typical off-peak drive times from OpenStreetMap routing, so the answer is the same for everyone. Route data © OpenStreetMap contributors.</div>
@@ -312,6 +342,46 @@ input[type=range]:focus-visible::-webkit-slider-thumb{outline:3px solid var(--co
   </div>
 </div>
 
+<div class="modal hidden" id="leagueModal" role="dialog" aria-modal="true" aria-labelledby="lgTitle">
+  <div class="panel">
+    <button class="close" data-close aria-label="Close">×</button>
+    <div id="lgHome">
+      <h2 id="lgTitle">Leagues</h2>
+      <div class="tabs" role="tablist">
+        <button role="tab" id="tabStart" aria-selected="true">Start a league</button>
+        <button role="tab" id="tabJoin" aria-selected="false">Join a league</button>
+      </div>
+      <form id="startForm">
+        <label class="fld"><span>League name</span><input id="lgName" maxlength="30" placeholder="e.g. The Office" autocomplete="off"></label>
+        <label class="fld"><span>Your nickname</span><input class="nickIn" maxlength="20" placeholder="e.g. Acie" autocomplete="nickname"></label>
+        <button class="btn alt" type="submit">Start league</button>
+      </form>
+      <form id="joinForm" class="hidden">
+        <label class="fld"><span>League code</span><input id="lgCode" maxlength="6" placeholder="6-letter code" autocomplete="off" style="text-transform:uppercase;letter-spacing:3px"></label>
+        <label class="fld"><span>Your nickname</span><input class="nickIn" maxlength="20" placeholder="e.g. Acie" autocomplete="nickname"></label>
+        <button class="btn alt" type="submit">Join league</button>
+      </form>
+      <div class="lgsec">All Ireland</div>
+      <div class="lglist"><button class="lgitem" id="openAll"><span>All-Ireland leaderboard<small>Everyone who played today</small></span><span>→</span></button></div>
+      <div class="lgsec" id="myLgHead">Your leagues</div>
+      <div class="lglist" id="myLeagues"></div>
+    </div>
+    <div id="lgView" class="hidden">
+      <button class="linkbtn" id="lgBack" style="margin-top:0">← All leagues</button>
+      <h2 id="lgViewName">League</h2>
+      <div id="lgViewMeta" class="foot" style="margin-top:0"></div>
+      <div class="tabs" role="tablist">
+        <button role="tab" id="tabToday" aria-selected="true">Today</button>
+        <button role="tab" id="tabWeek" aria-selected="false">Last 7 days</button>
+      </div>
+      <div class="board" id="lgBoard"></div>
+      <button class="btn alt" id="lgInvite">Copy invite link</button>
+      <button class="linkbtn" id="lgLeave">Leave this league</button>
+    </div>
+    <div class="foot">Leagues store only your nickname, a random player ID and your daily scores. No accounts or emails.</div>
+  </div>
+</div>
+
 <div class="toast" id="toast"></div>
 
 <script>
@@ -322,6 +392,10 @@ const EPOCH = Date.UTC(2026, 10, 30); // Daily #1 = 30 Nov 2026
 const WEIGHTS = [1, 1, 2, 3, 3];
 const ROUNDS = 5;
 const LS_KEY = "grandspin.v1";
+// Leagues backend (Supabase). Leave blank to hide leagues. The anon/publishable key is meant to be public.
+const SUPA_URL = "";
+const SUPA_KEY = "";
+const LEAGUES_ON = !!(SUPA_URL && SUPA_KEY);
 
 /* ---------------- helpers ---------------- */
 const $ = id => document.getElementById(id);
@@ -570,6 +644,16 @@ function recordDailyComplete(){
   st.hist[Math.min(5, Math.floor(total / 200) + (total >= 900 ? 1 : 0))]++;
   save(store);
 }
+function currentStreak(){
+  const st = store.stats; if (!st) return 0;
+  const t = todayInfo();
+  return (st.last === t.num || st.last === t.num - 1) ? st.streak : 0;
+}
+function streakText(n){ return n > 0 ? `🔥 ${n}-day streak` : ""; }
+function renderStreaks(){
+  const n = currentStreak();
+  $("introStreak").textContent = streakText(n); $("introStreak").classList.toggle("hidden", !n);
+}
 function weightedTotal(scores){ return scores.reduce((a, s, i) => a + s * WEIGHTS[i], 0); }
 
 /* ---------------- UI flow ---------------- */
@@ -582,7 +666,7 @@ function renderDots(){
   $("scoreChip").classList.remove("hidden"); $("scoreChipN").textContent = weightedTotal(G.scores);
 }
 function setSlider(v){
-  const s = $("slider"); v = clamp(Math.round(v / 5) * 5, +s.min, +s.max); s.value = v;
+  const s = $("slider"); v = clamp(Math.round(v), +s.min, +s.max); s.value = v;
   s.style.setProperty("--p", ((v - s.min) / (s.max - s.min) * 100) + "%");
   $("gTime").innerHTML = fmtBig(v);
 }
@@ -651,7 +735,8 @@ function shareText(){
   const sq = G.scores.map(s => BAND_EMOJI[band(s)]).join("");
   const url = SHARE_URL || (/^https?:/.test(location.protocol) ? location.origin + location.pathname : "");
   const head = (G.mode === "daily" ? `Grand Spin #${G.num} 🚗` : "Grand Spin (practice) 🚗") + (G.hard && G.hardAll !== false ? " 🔥Hard" : "");
-  return `${head}\n${sq} ${total}/1000\n${G.scores.join(" · ")}` + (url ? `\n${url}` : "");
+  const sk = G.mode === "daily" ? currentStreak() : 0;
+  return `${head}\n${sq} ${total}/1000\n${G.scores.join(" · ")}` + (sk > 1 ? `\n🔥 ${sk}-day streak` : "") + (url ? `\n${url}` : "");
 }
 function showResults(){
   clearMap(); animateView(FULL, 800);
@@ -673,6 +758,11 @@ function showResults(){
     rows.appendChild(r);
   });
   $("shareBox").textContent = shareText();
+  const sk = G.mode === "daily" ? currentStreak() : 0;
+  $("resStreak").textContent = streakText(sk); $("resStreak").classList.toggle("hidden", !sk);
+  $("resPct").classList.add("hidden");
+  $("resLeagues").classList.toggle("hidden", !LEAGUES_ON);
+  if (G.mode === "daily" && LEAGUES_ON){ submitScore().then(showPercentile); }
   $("nextDaily").classList.toggle("hidden", G.mode !== "daily");
   $("resPractice").textContent = G.mode === "daily" ? "Play practice round" : "Another practice round";
   showPanel("resultsPanel"); renderDots();
@@ -720,11 +810,176 @@ function goHome(){
   $("roundDots").innerHTML = ""; $("scoreChip").classList.add("hidden"); $("mapHint").classList.add("hidden");
   const t = todayInfo(); const saved = store.days && store.days[t.num];
   $("playDaily").textContent = saved && saved.g.length >= ROUNDS ? "See today's result" : saved && saved.g.length ? "Continue today's spin" : "Play today's spin";
+  renderStreaks();
   showPanel("introPanel");
 }
 function playDaily(){
   G = dailyGame();
   if (G.round >= ROUNDS){ G.round = ROUNDS; showResults(); } else startRound();
+}
+
+/* ---------------- leagues (Supabase REST) ---------------- */
+function uid(){
+  if (!store.uid){ store.uid = (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2)); save(store); }
+  return store.uid;
+}
+async function api(path, opts = {}){
+  const r = await fetch(`${SUPA_URL}/rest/v1/${path}`, {
+    method: opts.method || "GET",
+    headers: Object.assign({ apikey: SUPA_KEY, Authorization: `Bearer ${SUPA_KEY}`, "Content-Type": "application/json" }, opts.prefer ? { Prefer: opts.prefer } : {}),
+    body: opts.body ? JSON.stringify(opts.body) : undefined
+  });
+  if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  const txt = await r.text(); return txt ? JSON.parse(txt) : null;
+}
+const myLeagues = () => (store.leagues = store.leagues || []);
+const cleanNick = v => String(v || "").trim().replace(/\s+/g, " ").slice(0, 20);
+const esc = v => String(v).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+function todaysResult(){
+  const t = todayInfo(); const d = store.days && store.days[t.num];
+  return d && d.s.length >= ROUNDS ? { day: t.num, scores: d.s, total: weightedTotal(d.s) } : null;
+}
+async function submitScore(){
+  if (!LEAGUES_ON) return null;
+  const r = todaysResult(); if (!r) return null;
+  try {
+    await api("daily_scores?on_conflict=uid,day", { method: "POST", prefer: "resolution=merge-duplicates,return=minimal",
+      body: { uid: uid(), day: r.day, nick: store.nick || null, total: r.total, scores: r.scores, hard: !!(G && G.hard && G.hardAll !== false) } });
+    return r;
+  } catch(e){ return null; }
+}
+async function showPercentile(r){
+  if (!r) return;
+  try {
+    const rows = await api(`daily_scores?day=eq.${r.day}&select=total&limit=20000`);
+    const n = rows.length; if (n < 20) return; // only show once enough real players have finished today
+    const below = rows.filter(x => x.total < r.total).length;
+    const pct = Math.round(100 * below / (n - 1 || 1));
+    $("resPct").textContent = `You beat ${clamp(pct, 0, 100)}% of today's ${n.toLocaleString()} players`;
+    $("resPct").classList.remove("hidden");
+  } catch(e){}
+}
+function genCode(){ const a = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"; let c = ""; const b = new Uint8Array(6); crypto.getRandomValues(b); b.forEach(x => c += a[x % a.length]); return c; }
+function setTab(which){
+  const start = which === "start";
+  $("tabStart").setAttribute("aria-selected", start); $("tabJoin").setAttribute("aria-selected", !start);
+  $("startForm").classList.toggle("hidden", !start); $("joinForm").classList.toggle("hidden", start);
+}
+function openLeagues(joinCode){
+  document.querySelectorAll(".nickIn").forEach(i => i.value = store.nick || "");
+  $("lgView").classList.add("hidden"); $("lgHome").classList.remove("hidden");
+  if (joinCode){ setTab("join"); $("lgCode").value = joinCode; } else setTab(myLeagues().length ? "join" : "start");
+  renderMyLeagues();
+  $("leagueModal").classList.remove("hidden");
+}
+function renderMyLeagues(){
+  const box = $("myLeagues"); const L = myLeagues();
+  $("myLgHead").classList.toggle("hidden", !L.length);
+  box.innerHTML = L.map(l => `<button class="lgitem" data-code="${esc(l.code)}"><span>${esc(l.name)}<small>Code ${esc(l.code)}</small></span><span>→</span></button>`).join("");
+  box.querySelectorAll("[data-code]").forEach(b => b.onclick = () => openLeague(b.dataset.code));
+}
+async function joinLeague(code, nick){
+  await api("league_members?on_conflict=code,uid", { method: "POST", prefer: "resolution=merge-duplicates,return=minimal", body: { code, uid: uid(), nick } });
+}
+async function startLeague(e){
+  e.preventDefault();
+  const name = String($("lgName").value || "").trim().slice(0, 30), nick = cleanNick(e.target.querySelector(".nickIn").value);
+  if (!name || !nick) return toast("Add a league name and your nickname");
+  try {
+    let code;
+    for (let i = 0; i < 4; i++){ code = genCode(); try { await api("leagues", { method: "POST", prefer: "return=minimal", body: { code, name } }); break; } catch(err){ if (i === 3) throw err; } }
+    store.nick = nick; await joinLeague(code, nick);
+    myLeagues().push({ code, name }); save(store);
+    await submitScore();
+    $("lgName").value = ""; openLeague(code); toast("League started! Share the invite link 🎉");
+  } catch(err){ toast("Couldn't start the league — try again"); }
+}
+async function joinLeagueSubmit(e){
+  e.preventDefault();
+  const code = String($("lgCode").value || "").trim().toUpperCase(), nick = cleanNick(e.target.querySelector(".nickIn").value);
+  if (code.length !== 6 || !nick) return toast("Enter the 6-letter code and your nickname");
+  try {
+    const rows = await api(`leagues?code=eq.${encodeURIComponent(code)}&select=code,name`);
+    if (!rows || !rows.length) return toast("No league with that code");
+    store.nick = nick; await joinLeague(code, nick);
+    if (!myLeagues().some(l => l.code === code)) myLeagues().push({ code, name: rows[0].name });
+    save(store); await submitScore();
+    openLeague(code); toast(`You're in ${rows[0].name}!`);
+  } catch(err){ toast("Couldn't join — check your connection"); }
+}
+let LV = { code: null, tab: "today" };
+function openLeague(code){
+  LV.code = code; LV.tab = "today";
+  $("lgHome").classList.add("hidden"); $("lgView").classList.remove("hidden");
+  const isAll = code === "*";
+  const l = myLeagues().find(x => x.code === code);
+  $("lgViewName").textContent = isAll ? "All-Ireland leaderboard" : (l ? l.name : "League");
+  $("lgViewMeta").innerHTML = isAll ? "Everyone who has finished the daily spin" : `League code <span class="lgcode">${esc(code)}</span>`;
+  $("lgInvite").classList.toggle("hidden", isAll); $("lgLeave").classList.toggle("hidden", isAll);
+  $("tabWeek").parentElement.classList.toggle("hidden", isAll);
+  loadBoard();
+}
+function setBoardTab(t){ LV.tab = t; $("tabToday").setAttribute("aria-selected", t === "today"); $("tabWeek").setAttribute("aria-selected", t === "week"); loadBoard(); }
+async function loadBoard(){
+  const box = $("lgBoard"); box.innerHTML = `<div class="empty">Loading…</div>`;
+  const day = todayInfo().num, me = uid();
+  try {
+    let rows;
+    if (LV.code === "*"){
+      const top = await api(`daily_scores?day=eq.${day}&select=uid,nick,total&order=total.desc&limit=25`);
+      rows = top.map(r => ({ uid: r.uid, nick: r.nick || "Anonymous driver", score: r.total }));
+      const mine = todaysResult();
+      if (mine && !rows.some(r => r.uid === me)){
+        const all = await api(`daily_scores?day=eq.${day}&select=total&limit=20000`);
+        rows.push({ uid: me, nick: (store.nick || "You") + " (you)", score: mine.total, rank: 1 + all.filter(x => x.total > mine.total).length });
+      }
+    } else {
+      const members = await api(`league_members?code=eq.${encodeURIComponent(LV.code)}&select=uid,nick&limit=500`);
+      if (!members.length){ box.innerHTML = `<div class="empty">No members yet.</div>`; return; }
+      const ids = members.map(m => m.uid).join(",");
+      const from = LV.tab === "week" ? day - 6 : day;
+      const sc = await api(`daily_scores?uid=in.(${ids})&day=gte.${from}&day=lte.${day}&select=uid,total&limit=5000`);
+      const sum = {}, played = {};
+      sc.forEach(s => { sum[s.uid] = (sum[s.uid] || 0) + s.total; played[s.uid] = (played[s.uid] || 0) + 1; });
+      rows = members.map(m => ({ uid: m.uid, nick: m.nick, score: sum[m.uid], played: played[m.uid] || 0 }));
+      rows.sort((a, b) => (b.score ?? -1) - (a.score ?? -1));
+    }
+    if (!rows.length){ box.innerHTML = `<div class="empty">Nobody has finished today's spin yet. Be the first!</div>`; return; }
+    let rank = 0, last = null;
+    box.innerHTML = rows.map((r, i) => {
+      if (r.score !== last){ rank = i + 1; last = r.score; }
+      const rk = r.rank || (r.score == null ? "–" : rank);
+      const sub = LV.tab === "week" && LV.code !== "*" && r.played ? ` <i>· ${r.played}d</i>` : "";
+      return `<div class="br${r.uid === me ? " me" : ""}"><i>${rk}</i><span>${esc(r.nick)}${sub}</span><b>${r.score == null ? "–" : r.score}</b></div>`;
+    }).join("");
+  } catch(err){ box.innerHTML = `<div class="empty">Couldn't load the leaderboard. Check your connection.</div>`; }
+}
+async function copyInvite(){
+  const l = myLeagues().find(x => x.code === LV.code); if (!l) return;
+  const base = SHARE_URL || location.origin + location.pathname;
+  const text = `Join my Grand Spin league "${l.name}" 🚗\n${base}?league=${l.code}\n(or enter code ${l.code})`;
+  let ok = false;
+  try { await navigator.clipboard.writeText(text); ok = true; } catch(e){}
+  toast(ok ? "Invite copied — paste it in the group chat" : `League code: ${l.code}`);
+}
+function leaveLeague(){
+  const code = LV.code;
+  store.leagues = myLeagues().filter(l => l.code !== code); save(store);
+  api(`league_members?code=eq.${encodeURIComponent(code)}&uid=eq.${uid()}`, { method: "DELETE" }).catch(() => {});
+  openLeagues(); toast("You left the league");
+}
+function initLeagues(){
+  if (!LEAGUES_ON) return;
+  ["leagueBtn", "introLeagues"].forEach(id => $(id).classList.remove("hidden"));
+  $("leagueBtn").onclick = () => openLeagues(); $("introLeagues").onclick = () => openLeagues(); $("resLeagues").onclick = () => openLeagues();
+  $("tabStart").onclick = () => setTab("start"); $("tabJoin").onclick = () => setTab("join");
+  $("startForm").addEventListener("submit", startLeague); $("joinForm").addEventListener("submit", joinLeagueSubmit);
+  $("openAll").onclick = () => openLeague("*"); $("lgBack").onclick = () => openLeagues();
+  $("tabToday").onclick = () => setBoardTab("today"); $("tabWeek").onclick = () => setBoardTab("week");
+  $("lgInvite").onclick = copyInvite; $("lgLeave").onclick = leaveLeague;
+  const m = /[?&]league=([A-Za-z0-9]{6})/.exec(location.search);
+  if (m) setTimeout(() => openLeagues(m[1].toUpperCase()), 300);
+  submitScore();
 }
 
 /* ---------------- wire up ---------------- */
@@ -749,8 +1004,14 @@ function init(){
     showPair(G.pairs[G.round]);
   };
   $("slider").addEventListener("input", e => setSlider(+e.target.value));
-  $("minus").onclick = () => setSlider(+$("slider").value - 5);
-  $("plus").onclick = () => setSlider(+$("slider").value + 5);
+  const hold = (btn, d) => {
+    let t1, t2;
+    const stop = () => { clearTimeout(t1); clearInterval(t2); };
+    btn.addEventListener("pointerdown", e => { e.preventDefault(); setSlider(+$("slider").value + d); t1 = setTimeout(() => { t2 = setInterval(() => setSlider(+$("slider").value + d), 60); }, 400); });
+    ["pointerup", "pointerleave", "pointercancel"].forEach(ev => btn.addEventListener(ev, stop));
+    btn.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " "){ e.preventDefault(); setSlider(+$("slider").value + d); } });
+  };
+  hold($("minus"), -1); hold($("plus"), 1);
   $("lockBtn").onclick = lockIn;
   $("nextBtn").onclick = next;
   $("shareBtn").onclick = copyShare;
@@ -764,6 +1025,7 @@ function init(){
   window.addEventListener("resize", rescale);
   setInterval(tickCountdown, 1000); tickCountdown();
   if (!store.seenHelp){ store.seenHelp = 1; save(store); }
+  initLeagues();
   goHome();
 }
 init();
