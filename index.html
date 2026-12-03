@@ -316,7 +316,7 @@ input[type=range]:focus-visible::-webkit-slider-thumb{outline:3px solid var(--co
     <ul class="howto">
       <li><b class="n">1</b>Each round shows two places on the map of Ireland.</li>
       <li><b class="n">2</b>Slide the car to guess the drive time, then lock it in.</li>
-      <li><b class="n">3</b>Scores are based on how far off you were in percentage terms, so 10 minutes off a 40-minute trip costs more than 10 minutes off a 4-hour trip.</li>
+      <li><b class="n">3</b>Scores are based on how far off you were in percentage terms, so 10 minutes off a 40-minute trip costs more than 10 minutes off a 4-hour trip. Within 3 minutes (or 4%) of the real time is full marks.</li>
       <li><b class="n">4</b>Rounds are worth ×1, ×1, ×2, ×3, ×3, for a maximum of 1000. Everyone gets the same five spins each day.</li>
     </ul>
     <label class="toggle" for="hardToggle2"><span>Hard mode<small>Hide the two places on the map until you lock in</small></span><input type="checkbox" id="hardToggle2" role="switch"></label>
@@ -412,7 +412,17 @@ function mulberry32(a){ return function(){ a |= 0; a = a + 0x6D2B79F5 | 0; let t
 function todayInfo(){ const d = new Date(); const y = d.getFullYear(), m = d.getMonth(), day = d.getDate(); const num = Math.floor((Date.UTC(y, m, day) - EPOCH) / 864e5) + 1; return { num, key: `${y}-${m + 1}-${day}` }; }
 function load(){ try { return JSON.parse(localStorage.getItem(LS_KEY)) || {}; } catch(e){ return {}; } }
 function save(s){ try { localStorage.setItem(LS_KEY, JSON.stringify(s)); } catch(e){ /* storage unavailable */ } }
-function scoreFor(guess, actual){ const e = Math.abs(Math.log(guess / actual)); if (e <= 0.03) return 100; return Math.round(100 * Math.pow(Math.max(0, 1 - (e - 0.03) / 0.67), 1.5)); }
+// v1 scoring (dailies #1-#4)
+function scoreV1(guess, actual){ const e = Math.abs(Math.log(guess / actual)); if (e <= 0.03) return 100; return Math.round(100 * Math.pow(Math.max(0, 1 - (e - 0.03) / 0.67), 1.5)); }
+// v2 scoring (daily #5 onwards + practice): full marks within max(3 min, 4%), smooth tail that never drops to 0
+const SCORE_V2_FROM = 5;
+function scoreV2(guess, actual){
+  const z = Math.max(3, 0.04 * actual);
+  if (Math.abs(guess - actual) <= z) return 100;
+  const e = Math.abs(Math.log(guess / actual)), e0 = Math.log(1 + z / actual);
+  return Math.max(1, Math.round(100 * Math.exp(-Math.pow((e - e0) / 0.36, 1.25))));
+}
+function scoreFor(guess, actual){ return (G && G.mode === "daily" && G.num < SCORE_V2_FROM) ? scoreV1(guess, actual) : scoreV2(guess, actual); }
 function band(s){ return s >= 85 ? "g" : s >= 60 ? "y" : s >= 30 ? "o" : "r"; }
 const BAND_EMOJI = { g: "🟩", y: "🟨", o: "🟧", r: "🟥" };
 const BAND_COLOR = { g: "var(--s-green)", y: "var(--s-yellow)", o: "var(--s-orange)", r: "var(--s-red)" };
