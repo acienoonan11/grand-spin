@@ -316,7 +316,7 @@ input[type=range]:focus-visible::-webkit-slider-thumb{outline:3px solid var(--co
     <ul class="howto">
       <li><b class="n">1</b>Each round shows two places on the map of Ireland.</li>
       <li><b class="n">2</b>Slide the car to guess the drive time, then lock it in.</li>
-      <li><b class="n">3</b>Scores are based on how far off you were in percentage terms, so 10 minutes off a 40-minute trip costs more than 10 minutes off a 4-hour trip. Within 3 minutes (or 4%) of the real time is full marks.</li>
+      <li><b class="n">3</b>Scores are based on how far off you were in percentage terms, so 10 minutes off a 40-minute trip costs more than 10 minutes off a 4-hour trip. Within a minute of the real time is full marks.</li>
       <li><b class="n">4</b>Rounds are worth ×1, ×1, ×2, ×3, ×3, for a maximum of 1000. Everyone gets the same five spins each day.</li>
     </ul>
     <label class="toggle" for="hardToggle2"><span>Hard mode<small>Hide the two places on the map until you lock in</small></span><input type="checkbox" id="hardToggle2" role="switch"></label>
@@ -422,7 +422,17 @@ function scoreV2(guess, actual){
   const e = Math.abs(Math.log(guess / actual)), e0 = Math.log(1 + z / actual);
   return Math.max(1, Math.round(100 * Math.exp(-Math.pow((e - e0) / 0.36, 1.25))));
 }
-function scoreFor(guess, actual){ return (G && G.mode === "daily" && G.num < SCORE_V2_FROM) ? scoreV1(guess, actual) : scoreV2(guess, actual); }
+// v3 scoring (daily #6 onwards + practice): no flat zone; 100 only within 1 minute, gentle smooth curve
+const SCORE_V3_FROM = 6;
+function scoreV3(guess, actual){
+  if (Math.abs(guess - actual) <= 1) return 100;
+  const e = Math.abs(Math.log(guess / actual));
+  return Math.max(1, Math.min(99, Math.round(100 * Math.exp(-Math.pow(e / 0.39, 1.675)))));
+}
+function scoreFor(guess, actual){
+  if (!G || G.mode !== "daily") return scoreV3(guess, actual);
+  return G.num < SCORE_V2_FROM ? scoreV1(guess, actual) : G.num < SCORE_V3_FROM ? scoreV2(guess, actual) : scoreV3(guess, actual);
+}
 function band(s){ return s >= 85 ? "g" : s >= 60 ? "y" : s >= 30 ? "o" : "r"; }
 const BAND_EMOJI = { g: "🟩", y: "🟨", o: "🟧", r: "🟥" };
 const BAND_COLOR = { g: "var(--s-green)", y: "var(--s-yellow)", o: "var(--s-orange)", r: "var(--s-red)" };
