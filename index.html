@@ -50,6 +50,7 @@ main{flex:1;display:flex;flex-direction:column;max-width:1100px;width:100%;margi
 .town{fill:#c9bb95;transition:opacity .4s}
 .town.dim{opacity:.35}
 .route-under{fill:none;stroke:#0d2b23;stroke-linecap:round;stroke-linejoin:round;opacity:.18}
+#map.hardmap #townsG{display:none}
 .route{fill:none;stroke:var(--coral);stroke-linecap:round;stroke-linejoin:round}
 .straight{fill:none;stroke:#0d2b23;stroke-linecap:round;opacity:.35;transition:opacity .4s}
 .lbl{font-family:var(--font);font-weight:900;fill:var(--ink);paint-order:stroke;stroke:var(--land);stroke-linejoin:round;pointer-events:none}
@@ -184,11 +185,12 @@ input[type=range]:focus-visible::-webkit-slider-thumb{outline:3px solid var(--co
 .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 .confetti{position:fixed;width:9px;height:14px;top:-20px;z-index:40;pointer-events:none;border-radius:2px;animation:fall linear forwards}
 @keyframes fall{to{transform:translate(var(--dx),110vh) rotate(var(--rot))}}
-.toggle{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:14px;padding:12px 14px;background:#f4ecd6;border-radius:16px;cursor:pointer;font-weight:800;color:#2c443a;font-size:15px}
-.toggle small{display:block;font-size:12px;font-weight:700;color:var(--muted)}
-.toggle input{appearance:none;-webkit-appearance:none;flex:none;width:50px;height:30px;border-radius:999px;background:#d9cfb3;position:relative;cursor:pointer;transition:background .2s;margin:0}
-.toggle input::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:transform .2s}
-.toggle input:checked{background:var(--ink)}.toggle input:checked::after{transform:translateX(20px);background:var(--accent)}
+.toggle{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-top:14px;padding:16px 16px;font-size:19px;background:#f4ecd6;border-radius:16px;cursor:pointer;font-weight:800;color:#2c443a;font-size:15px}
+.toggle small{display:block;font-size:14px;font-weight:800;color:#56695f;margin-top:3px;line-height:1.3}
+.toggle b.hm{display:inline-block;background:var(--ink);color:var(--accent);border-radius:999px;padding:1px 9px;font-size:12px;margin-left:6px;vertical-align:3px}
+.toggle input{appearance:none;-webkit-appearance:none;flex:none;width:60px;height:36px;border-radius:999px;background:#d9cfb3;position:relative;cursor:pointer;transition:background .2s;margin:0}
+.toggle input::after{content:"";position:absolute;top:4px;left:4px;width:28px;height:28px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:transform .2s}
+.toggle input:checked{background:var(--ink)}.toggle input:checked::after{transform:translateX(24px);background:var(--accent)}
 .toggle input:focus-visible{outline:3px solid var(--coral);outline-offset:2px}
 .mapbtn{position:absolute;right:10px;bottom:10px;display:flex;align-items:center;gap:8px;background:rgba(13,43,35,.88);color:var(--card);font-weight:900;font-size:13px;padding:8px 12px 8px 10px;border-radius:999px;min-height:40px;backdrop-filter:blur(4px)}
 .mapbtn i{display:block;width:30px;height:18px;border-radius:999px;background:#4a6a5f;position:relative;transition:background .2s}
@@ -251,7 +253,7 @@ input[type=range]:focus-visible::-webkit-slider-thumb{outline:3px solid var(--co
       <button class="btn ghostbtn hidden" id="playPractice" aria-hidden="true" tabindex="-1">Practice (unlimited)</button>
       <button class="lgbtn hidden" id="introLeagues"><span>Leagues</span><span>→</span></button>
       <div class="streak small hidden" id="introStreak"></div>
-      <label class="toggle" for="hardToggle"><span>Hard mode<small>Hide the two places on the map until you lock in</small></span><input type="checkbox" id="hardToggle" role="switch"></label>
+      <label class="toggle" for="hardToggle"><span>Hard mode 🔥<b class="hm">For experts</b><small>No dots, no hints. The two places stay hidden until you lock in.</small></span><input type="checkbox" id="hardToggle" role="switch"></label>
       <div class="foot"><b>How times are calculated:</b> typical off-peak, centre-to-centre drive times from real road routing (OpenStreetMap via OSRM), lightly calibrated against well-known journey times, so everyone gets the same answer. Real trips vary with traffic, tractors and tea stops.</div>
     </section>
 
@@ -319,7 +321,7 @@ input[type=range]:focus-visible::-webkit-slider-thumb{outline:3px solid var(--co
       <li><b class="n">3</b>Scores are based on how far off you were in percentage terms, so 10 minutes off a 40-minute trip costs more than 10 minutes off a 4-hour trip. Within a minute of the real time is full marks.</li>
       <li><b class="n">4</b>Rounds are worth ×1, ×1, ×2, ×3, ×3, for a maximum of 1000. Everyone gets the same five spins each day.</li>
     </ul>
-    <label class="toggle" for="hardToggle2"><span>Hard mode<small>Hide the two places on the map until you lock in</small></span><input type="checkbox" id="hardToggle2" role="switch"></label>
+    <label class="toggle" for="hardToggle2"><span>Hard mode 🔥<b class="hm">For experts</b><small>No dots, no hints. The two places stay hidden until you lock in.</small></span><input type="checkbox" id="hardToggle2" role="switch"></label>
     <div class="scale">
       <div style="background:var(--s-green)">🟩 85+</div><div style="background:var(--s-yellow)">🟨 60+</div><div style="background:var(--s-orange)">🟧 30+</div><div style="background:var(--s-red)">🟥 &lt;30</div>
     </div>
@@ -552,6 +554,7 @@ function labelSide(p, other){
 }
 function showPair(d, force){
   clearMap();
+  svg.classList.toggle("hardmap", !!(G && G.hard && !force));
   if (G && G.hard && !force) return animateView(FULL, 700);
   const A = P[d.a], B = P[d.b];
   P.forEach(p => { if (p !== A && p !== B) p.dot.classList.add("dim"); });
@@ -844,7 +847,7 @@ function openStats(){
   $("statsModal").classList.remove("hidden");
 }
 function goHome(){
-  G = null; clearMap(); animateView(FULL, 600); $("mapHardBtn").classList.add("hidden");
+  G = null; clearMap(); svg.classList.remove("hardmap"); animateView(FULL, 600); $("mapHardBtn").classList.add("hidden");
   $("roundDots").innerHTML = ""; $("scoreChip").classList.add("hidden"); $("mapHint").classList.add("hidden");
   const t = todayInfo(); const saved = store.days && store.days[t.num];
   $("playDaily").textContent = saved && saved.g.length >= ROUNDS ? "See today's result" : saved && saved.g.length ? "Continue today's spin" : "Play today's spin";
