@@ -142,6 +142,13 @@ input[type=range]:focus-visible::-webkit-slider-thumb{outline:3px solid var(--co
 .next b{color:var(--ink);font-variant-numeric:tabular-nums}
 
 /* modal */
+.tbar{position:relative;height:8px;border-radius:999px;background:#ece2c6;margin:10px 0 2px;overflow:hidden}
+.tbar i{position:absolute;left:0;top:0;bottom:0;width:100%;background:var(--ink);border-radius:999px;transition:background .3s}
+.tbar.low i{background:var(--coral);animation:tpulse .6s infinite alternate}
+.timer{margin-left:auto;text-transform:none;letter-spacing:0;background:var(--ink);color:var(--accent);border-radius:999px;padding:2px 10px;font-size:12px;font-variant-numeric:tabular-nums}
+.timer.low{background:var(--coral);color:#fff}
+@keyframes tpulse{to{opacity:.55}}
+@media (prefers-reduced-motion: reduce){.tbar.low i{animation:none}}
 .streak{display:flex;align-items:center;justify-content:center;gap:6px;font-weight:900;font-size:16px;margin:4px 0 2px}
 .streak.small{justify-content:flex-start;font-size:14px;color:var(--ink);margin-top:12px}
 .pct{text-align:center;font-weight:800;font-size:14px;color:#56695f;margin:2px 0 6px}
@@ -245,7 +252,7 @@ input[type=range]:focus-visible::-webkit-slider-thumb{outline:3px solid var(--co
       <h1>How long's the drive?</h1>
       <p>Two places in Ireland. Guess the drive time. <b>Five spins a day</b>, getting trickier as you go. Sure it's only down the road&hellip;</p>
       <ul class="howto">
-        <li><b class="n">1</b>Drag the car to set your guess in hours &amp; minutes.</li>
+        <li><b class="n">1</b>Drag the car to set your guess in hours &amp; minutes. You get 25 seconds a spin, so no Googling!</li>
         <li><b class="n">2</b>Watch the route unfold and see how close you were.</li>
         <li><b class="n">3</b>Rounds 3–5 count double and triple. Max 1000.</li>
       </ul>
@@ -259,7 +266,8 @@ input[type=range]:focus-visible::-webkit-slider-thumb{outline:3px solid var(--co
 
     <!-- GUESS -->
     <section class="panel hidden" id="guessPanel">
-      <div class="eyebrow"><span id="gRound">Round 1 of 5</span><span class="mult" id="gMult">×1</span><span class="mode-tag hidden" id="gPractice">Practice</span><span class="mode-tag hidden" id="gHard" style="background:var(--ink);color:var(--accent)">Hard</span></div>
+      <div class="eyebrow"><span id="gRound">Round 1 of 5</span><span class="mult" id="gMult">×1</span><span class="mode-tag hidden" id="gPractice">Practice</span><span class="mode-tag hidden" id="gHard" style="background:var(--ink);color:var(--accent)">Hard</span><span class="timer hidden" id="gTimer" aria-live="off">25s</span></div>
+      <div class="tbar hidden" id="gTbar" aria-hidden="true"><i id="gTbarFill"></i></div>
       <div class="pair">
         <div class="place"><span class="sw a"></span><span id="gFrom">Dublin City</span><span class="co" id="gFromCo">Co. Dublin</span></div>
         <div class="arrow">→</div>
@@ -394,6 +402,7 @@ const EPOCH = Date.UTC(2026, 10, 30); // Daily #1 = 30 Nov 2026
 const WEIGHTS = [1, 1, 2, 3, 3];
 const ROUNDS = 5;
 const LS_KEY = "grandspin.v1";
+const ROUND_SECS = 25, TIMER_FROM = 6; // 25-second limit per round from daily #6
 // Leagues backend (Supabase). Leave blank to hide leagues. The anon/publishable key is meant to be public.
 const SUPA_URL = "https://xhchrhyarjjdcxmlzskz.supabase.co";
 const SUPA_KEY = "sb_publishable_mKdv3DNYoXAnJ3dlE_ZEcA_kiD30Qzr";
@@ -668,7 +677,7 @@ function practiceGame(){
 function persistDaily(){
   if (G.mode !== "daily") return;
   store.days = store.days || {};
-  store.days[G.num] = { g: G.guesses, s: G.scores };
+  store.days[G.num] = Object.assign(store.days[G.num] || {}, { g: G.guesses, s: G.scores });
   // keep storage small
   const keys = Object.keys(store.days).map(Number).sort((a, b) => b - a);
   keys.slice(60).forEach(k => delete store.days[k]);
@@ -711,6 +720,28 @@ function setSlider(v){
   s.style.setProperty("--p", ((v - s.min) / (s.max - s.min) * 100) + "%");
   $("gTime").innerHTML = fmtBig(v);
 }
+let TIMER = null;
+function timerOn(){ return G && G.mode === "daily" && G.num >= TIMER_FROM; }
+function stopTimer(){ if (TIMER){ clearInterval(TIMER); TIMER = null; } }
+function startTimer(){
+  stopTimer();
+  const on = timerOn();
+  $("gTimer").classList.toggle("hidden", !on); $("gTbar").classList.toggle("hidden", !on);
+  if (!on) return;
+  // the clock is stored per round so reloading the page doesn't reset it
+  store.days = store.days || {};
+  const d = store.days[G.num] = store.days[G.num] || { g: [], s: [] };
+  if (!(d.rr === G.round && d.rt)){ d.rr = G.round; d.rt = Date.now() + 900; save(store); }
+  const t0 = d.rt, total = ROUND_SECS * 1000;
+  const tick = () => {
+    const left = Math.max(0, Math.min(total, total - (Date.now() - t0)));
+    const secs = Math.ceil(left / 1000), low = left <= 5000;
+    $("gTimer").textContent = `${secs}s`; $("gTimer").classList.toggle("low", low); $("gTbar").classList.toggle("low", low);
+    $("gTbarFill").style.width = (100 * left / total) + "%";
+    if (left <= 0){ stopTimer(); if (!$("lockBtn").disabled){ G._timeout = true; lockIn(); } }
+  };
+  tick(); TIMER = setInterval(tick, 100);
+}
 function startRound(){
   const d = G.pairs[G.round], A = P[d.a], B = P[d.b];
   $("gRound").textContent = `Round ${G.round + 1} of ${ROUNDS}`;
@@ -725,9 +756,11 @@ function startRound(){
   $("mapHint").classList.add("hidden");
   showPanel("guessPanel"); renderDots();
   showPair(d);
+  startTimer();
 }
 async function lockIn(){
   if ($("lockBtn").disabled) return;
+  stopTimer();
   $("lockBtn").disabled = true; $("lockBtn").textContent = "On the road…";
   $("mapHardBtn").classList.add("hidden");
   const guess = +$("slider").value, d = G.pairs[G.round];
@@ -755,6 +788,7 @@ function showReveal(d, guess, s){
   let fun = funFor(d);
   if (s < 75 && diff < 0) fun = "Bit optimistic there — it's further than it looks. " + fun;
   else if (s < 75 && diff > 0) fun = "It's not that far, sure! " + fun;
+  if (G._timeout){ fun = "⏱ Time's up! We locked in where your slider was. " + fun; G._timeout = false; }
   $("rFun").textContent = fun;
   $("rMeter").style.width = "0"; $("rMeter").style.background = BAND_COLOR[b];
   $("rScore").style.color = BAND_COLOR[b];
@@ -847,7 +881,7 @@ function openStats(){
   $("statsModal").classList.remove("hidden");
 }
 function goHome(){
-  G = null; clearMap(); svg.classList.remove("hardmap"); animateView(FULL, 600); $("mapHardBtn").classList.add("hidden");
+  stopTimer(); G = null; clearMap(); svg.classList.remove("hardmap"); animateView(FULL, 600); $("mapHardBtn").classList.add("hidden");
   $("roundDots").innerHTML = ""; $("scoreChip").classList.add("hidden"); $("mapHint").classList.add("hidden");
   const t = todayInfo(); const saved = store.days && store.days[t.num];
   $("playDaily").textContent = saved && saved.g.length >= ROUNDS ? "See today's result" : saved && saved.g.length ? "Continue today's spin" : "Play today's spin";
