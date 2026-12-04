@@ -142,13 +142,17 @@ input[type=range]:focus-visible::-webkit-slider-thumb{outline:3px solid var(--co
 .next b{color:var(--ink);font-variant-numeric:tabular-nums}
 
 /* modal */
-.tbar{position:relative;height:8px;border-radius:999px;background:#ece2c6;margin:10px 0 2px;overflow:hidden}
-.tbar i{position:absolute;left:0;top:0;bottom:0;width:100%;background:var(--ink);border-radius:999px;transition:background .3s}
-.tbar.low i{background:var(--coral);animation:tpulse .6s infinite alternate}
-.timer{margin-left:auto;text-transform:none;letter-spacing:0;background:var(--ink);color:var(--accent);border-radius:999px;padding:2px 10px;font-size:12px;font-variant-numeric:tabular-nums}
-.timer.low{background:var(--coral);color:#fff}
-@keyframes tpulse{to{opacity:.55}}
-@media (prefers-reduced-motion: reduce){.tbar.low i{animation:none}}
+.trow{display:flex;align-items:center;gap:12px;margin:12px 0 4px;padding:8px 12px 8px 8px;background:var(--ink);border-radius:16px;transition:background .3s}
+.tnum{flex:none;min-width:58px;height:44px;border-radius:12px;background:var(--accent);color:var(--ink);display:grid;place-items:center;font-size:26px;font-weight:900;font-variant-numeric:tabular-nums;line-height:1}
+.tnum::after{content:"s";font-size:15px;margin-left:1px;align-self:end;margin-bottom:9px}
+.tnum{display:flex;justify-content:center;align-items:center}
+.tbar{position:relative;flex:1;height:14px;border-radius:999px;background:rgba(255,250,240,.18);overflow:hidden}
+.tbar i{position:absolute;left:0;top:0;bottom:0;width:100%;background:var(--accent);border-radius:999px}
+.trow.low{background:var(--coral);animation:tpulse .5s infinite alternate}
+.trow.low .tnum{background:#fff;color:var(--coral)}
+.trow.low .tbar i{background:#fff}
+@keyframes tpulse{from{transform:scale(1)}to{transform:scale(1.03)}}
+@media (prefers-reduced-motion: reduce){.trow.low{animation:none}}
 .streak{display:flex;align-items:center;justify-content:center;gap:6px;font-weight:900;font-size:16px;margin:4px 0 2px}
 .streak.small{justify-content:flex-start;font-size:14px;color:var(--ink);margin-top:12px}
 .pct{text-align:center;font-weight:800;font-size:14px;color:#56695f;margin:2px 0 6px}
@@ -266,8 +270,8 @@ input[type=range]:focus-visible::-webkit-slider-thumb{outline:3px solid var(--co
 
     <!-- GUESS -->
     <section class="panel hidden" id="guessPanel">
-      <div class="eyebrow"><span id="gRound">Round 1 of 5</span><span class="mult" id="gMult">×1</span><span class="mode-tag hidden" id="gPractice">Practice</span><span class="mode-tag hidden" id="gHard" style="background:var(--ink);color:var(--accent)">Hard</span><span class="timer hidden" id="gTimer" aria-live="off">25s</span></div>
-      <div class="tbar hidden" id="gTbar" aria-hidden="true"><i id="gTbarFill"></i></div>
+      <div class="eyebrow"><span id="gRound">Round 1 of 5</span><span class="mult" id="gMult">×1</span><span class="mode-tag hidden" id="gPractice">Practice</span><span class="mode-tag hidden" id="gHard" style="background:var(--ink);color:var(--accent)">Hard</span></div>
+      <div class="trow hidden" id="gTrow"><span class="tnum" id="gTimer" aria-live="off">25</span><div class="tbar" id="gTbar" aria-hidden="true"><i id="gTbarFill"></i></div></div>
       <div class="pair">
         <div class="place"><span class="sw a"></span><span id="gFrom">Dublin City</span><span class="co" id="gFromCo">Co. Dublin</span></div>
         <div class="arrow">→</div>
@@ -726,7 +730,7 @@ function stopTimer(){ if (TIMER){ clearInterval(TIMER); TIMER = null; } }
 function startTimer(){
   stopTimer();
   const on = timerOn();
-  $("gTimer").classList.toggle("hidden", !on); $("gTbar").classList.toggle("hidden", !on);
+  $("gTrow").classList.toggle("hidden", !on);
   if (!on) return;
   // the clock is stored per round so reloading the page doesn't reset it
   store.days = store.days || {};
@@ -736,7 +740,7 @@ function startTimer(){
   const tick = () => {
     const left = Math.max(0, Math.min(total, total - (Date.now() - t0)));
     const secs = Math.ceil(left / 1000), low = left <= 5000;
-    $("gTimer").textContent = `${secs}s`; $("gTimer").classList.toggle("low", low); $("gTbar").classList.toggle("low", low);
+    $("gTimer").textContent = secs; $("gTrow").classList.toggle("low", low);
     $("gTbarFill").style.width = (100 * left / total) + "%";
     if (left <= 0){ stopTimer(); if (!$("lockBtn").disabled){ G._timeout = true; lockIn(); } }
   };
