@@ -248,7 +248,7 @@ input[type=range]:focus-visible::-webkit-slider-thumb{outline:3px solid var(--co
         <li><b class="n">3</b>Rounds 3–5 count double and triple. Max 1000.</li>
       </ul>
       <button class="btn alt" id="playDaily">Play today's spin</button>
-      <button class="btn ghostbtn" id="playPractice">Practice (unlimited)</button>
+      <button class="btn ghostbtn hidden" id="playPractice" aria-hidden="true" tabindex="-1">Practice (unlimited)</button>
       <button class="lgbtn hidden" id="introLeagues"><span>Leagues</span><span>→</span></button>
       <div class="streak small hidden" id="introStreak"></div>
       <label class="toggle" for="hardToggle"><span>Hard mode<small>Hide the two places on the map until you lock in</small></span><input type="checkbox" id="hardToggle" role="switch"></label>
@@ -302,7 +302,7 @@ input[type=range]:focus-visible::-webkit-slider-thumb{outline:3px solid var(--co
       <div class="sharebox" id="shareBox"></div>
       <button class="btn alt" id="shareBtn">Copy result to share</button>
       <button class="lgbtn hidden" id="resLeagues"><span>Leagues</span><span>→</span></button>
-      <button class="btn ghostbtn" id="resPractice">Play practice round</button>
+      <button class="btn ghostbtn hidden" id="resPractice" aria-hidden="true" tabindex="-1">Play practice round</button>
       <div class="next" id="nextDaily">Next daily spin in <b id="countdown">--:--:--</b></div>
       <div class="foot">Times are typical off-peak drive times from OpenStreetMap routing, so the answer is the same for everyone. Route data © OpenStreetMap contributors.</div>
     </section>
