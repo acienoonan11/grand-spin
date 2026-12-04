@@ -491,7 +491,7 @@ function fitView(points){
   const xs = points.map(p => p[0]), ys = points.map(p => p[1]);
   let x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
   const r = svg.getBoundingClientRect(); const aspect = (r.width || 400) / (r.height || 400);
-  let w = Math.max(x1 - x0, 1) * 1.5 + 50, h = Math.max(y1 - y0, 1) * 1.5 + 60;
+  let w = Math.max(x1 - x0, 1) * 1.4 + 140, h = Math.max(y1 - y0, 1) * 1.5 + 60; // extra side room so place labels aren't cut off on phones
   w = Math.max(w, 170); h = Math.max(h, 170);
   if (w / h < aspect) w = h * aspect; else h = w / aspect;
   if (w > FULL.w * 1.05 && h > FULL.h * 1.05) return { ...FULL };
@@ -515,6 +515,24 @@ function rescale(){
   document.querySelectorAll("#routeG .route-under").forEach(n => n.setAttribute("stroke-width", 9 * k));
   document.querySelectorAll("#routeG .straight").forEach(n => { n.setAttribute("stroke-width", 2.2 * k); n.setAttribute("stroke-dasharray", `${2 * k} ${6 * k}`); });
   const car = $("carUse"); if (car && car._pos) placeCar(car._pos.x, car._pos.y, car._pos.a);
+  fitLabels(k);
+}
+// keep pin labels inside the visible map: if the outer side doesn't fit, sit the label above the pin
+function fitLabels(k){
+  document.querySelectorAll("[data-pin] text.lbl").forEach(t => {
+    const g = t.closest("[data-pin]"), x = +g.dataset.x;
+    let len; try { len = t.getComputedTextLength(); } catch(e){ return; }
+    if (!len) return;
+    const pref = +(t.dataset.side || (t.dataset.side = t.getAttribute("text-anchor") === "end" ? -1 : 1));
+    const pad = 6 * k, lo = view.x + pad, hi = view.x + view.w - pad, ext = (14 + len) * k;
+    const fits = s => s > 0 ? x + ext <= hi : x - ext >= lo;
+    const set = (tx, ty, anchor) => { t.setAttribute("x", tx); t.setAttribute("y", ty); t.setAttribute("text-anchor", anchor); };
+    if (fits(pref)) set(pref > 0 ? 14 : -14, 5, pref > 0 ? "start" : "end");
+    else {
+      const half = len * k / 2, cx = Math.min(Math.max(x, lo + half), hi - half);
+      set((cx - x) / k, -17, "middle");
+    }
+  });
 }
 function makePin(p, cls, labelSide){
   const g = el("g", { "data-pin": 1, "data-x": p.x, "data-y": p.y }, $("pinsG"));
@@ -605,7 +623,7 @@ function driveRoute(d, guess){
 /* ---------------- copy ---------------- */
 const VERDICTS = [
   [100, ["Bang on! Are you a taxi driver or what?", "Spot on. Did you have the sat-nav out?", "Perfect. You could do that one in your sleep."]],
-  [90, ["Ah, deadly. You know your roads.", "Savage guess. Barely a minute in it.", "Very tidy. Roadwatch should be hiring you."]],
+  [90, ["Ah, deadly. You know your roads.", "Savage guess. Hardly any distance in it.", "Very tidy. Roadwatch should be hiring you."]],
   [75, ["Grand job — close enough for a Sunday spin.", "Not a bother. Well judged.", "Good shout. Nearly on the money."]],
   [55, ["Not bad, not bad at all.", "Fair enough — you were in the right county anyway.", "Respectable. A bit of local knowledge there."]],
   [35, ["Ah sure, you'd get there eventually.", "Close-ish. Like a lift home after the pub.", "Hmm, a bit of guesswork going on there."]],
