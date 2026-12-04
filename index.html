@@ -393,8 +393,8 @@ const WEIGHTS = [1, 1, 2, 3, 3];
 const ROUNDS = 5;
 const LS_KEY = "grandspin.v1";
 // Leagues backend (Supabase). Leave blank to hide leagues. The anon/publishable key is meant to be public.
-const SUPA_URL = "";
-const SUPA_KEY = "";
+const SUPA_URL = "https://xhchrhyarjjdcxmlzskz.supabase.co";
+const SUPA_KEY = "sb_publishable_mKdv3DNYoXAnJ3dlE_ZEcA_kiD30Qzr";
 const LEAGUES_ON = !!(SUPA_URL && SUPA_KEY);
 
 /* ---------------- helpers ---------------- */
@@ -846,7 +846,7 @@ function uid(){
 async function api(path, opts = {}){
   const r = await fetch(`${SUPA_URL}/rest/v1/${path}`, {
     method: opts.method || "GET",
-    headers: Object.assign({ apikey: SUPA_KEY, Authorization: `Bearer ${SUPA_KEY}`, "Content-Type": "application/json" }, opts.prefer ? { Prefer: opts.prefer } : {}),
+    headers: Object.assign({ apikey: SUPA_KEY, "Content-Type": "application/json" }, SUPA_KEY.startsWith("eyJ") ? { Authorization: `Bearer ${SUPA_KEY}` } : {}, opts.prefer ? { Prefer: opts.prefer } : {}),
     body: opts.body ? JSON.stringify(opts.body) : undefined
   });
   if (!r.ok) throw new Error(`HTTP ${r.status}`);
