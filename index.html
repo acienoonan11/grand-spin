@@ -447,9 +447,16 @@ function scoreV3(guess, actual){
   const e = Math.abs(Math.log(guess / actual));
   return Math.max(1, Math.min(99, Math.round(100 * Math.exp(-Math.pow(e / 0.39, 1.675)))));
 }
+// v4 scoring (daily #8 onwards): same curve as v3, slightly stricter
+const SCORE_V4_FROM = 8;
+function scoreV4(guess, actual){
+  if (Math.abs(guess - actual) <= 1) return 100;
+  const e = Math.abs(Math.log(guess / actual));
+  return Math.max(1, Math.min(99, Math.round(100 * Math.exp(-Math.pow(e / 0.35, 1.675)))));
+}
 function scoreFor(guess, actual){
-  if (!G || G.mode !== "daily") return scoreV3(guess, actual);
-  return G.num < SCORE_V2_FROM ? scoreV1(guess, actual) : G.num < SCORE_V3_FROM ? scoreV2(guess, actual) : scoreV3(guess, actual);
+  if (!G || G.mode !== "daily") return scoreV4(guess, actual);
+  return G.num < SCORE_V2_FROM ? scoreV1(guess, actual) : G.num < SCORE_V3_FROM ? scoreV2(guess, actual) : G.num < SCORE_V4_FROM ? scoreV3(guess, actual) : scoreV4(guess, actual);
 }
 function band(s){ return s >= 85 ? "g" : s >= 60 ? "y" : s >= 30 ? "o" : "r"; }
 const BAND_EMOJI = { g: "🟩", y: "🟨", o: "🟧", r: "🟥" };
