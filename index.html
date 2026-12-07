@@ -393,6 +393,7 @@ input[type=range]:focus-visible::-webkit-slider-thumb{outline:3px solid var(--co
       <form id="startForm">
         <label class="fld"><span>League name</span><input id="lgName" maxlength="30" placeholder="e.g. The Office" autocomplete="off"></label>
         <label class="fld"><span>Your nickname</span><input class="nickIn" maxlength="20" placeholder="Pick a nickname" autocomplete="nickname"></label>
+        <label class="toggle" for="lgHard"><span>Hard mode only 🔥<small>Only games played in hard mode count on this league's table.</small></span><input type="checkbox" id="lgHard" role="switch"></label>
         <button class="btn alt" type="submit">Start league</button>
       </form>
       <form id="joinForm" class="hidden">
@@ -1055,7 +1056,7 @@ function openLeagues(joinCode){
 function renderMyLeagues(){
   const box = $("myLeagues"); const L = myLeagues();
   $("myLgHead").classList.toggle("hidden", !L.length);
-  box.innerHTML = L.map(l => `<button class="lgitem" data-code="${esc(l.code)}"><span>${esc(l.name)}<small>Code ${esc(l.code)}</small></span><span>→</span></button>`).join("");
+  box.innerHTML = L.map(l => `<button class="lgitem" data-code="${esc(l.code)}"><span>${esc(l.name)}${l.hard ? " 🔥" : ""}<small>Code ${esc(l.code)}${l.hard ? " · Hard mode only" : ""}</small></span><span>→</span></button>`).join("");
   box.querySelectorAll("[data-code]").forEach(b => b.onclick = () => openLeague(b.dataset.code));
 }
 async function joinLeague(code, nick){
@@ -1063,15 +1064,15 @@ async function joinLeague(code, nick){
 }
 async function startLeague(e){
   e.preventDefault();
-  const name = String($("lgName").value || "").trim().slice(0, 30), nick = cleanNick(e.target.querySelector(".nickIn").value);
+  const name = String($("lgName").value || "").trim().slice(0, 30), nick = cleanNick(e.target.querySelector(".nickIn").value), hard = $("lgHard").checked;
   if (!name || !nick) return toast("Add a league name and your nickname");
   try {
     let code;
-    for (let i = 0; i < 4; i++){ code = genCode(); try { await api("leagues", { method: "POST", prefer: "return=minimal", body: { code, name } }); break; } catch(err){ if (i === 3) throw err; } }
+    for (let i = 0; i < 4; i++){ code = genCode(); try { await api("leagues", { method: "POST", prefer: "return=minimal", body: { code, name, hard } }); break; } catch(err){ if (i === 3) throw err; } }
     store.nick = nick; await joinLeague(code, nick);
-    myLeagues().push({ code, name }); save(store);
+    myLeagues().push({ code, name, hard }); save(store);
     await submitScore();
-    $("lgName").value = ""; openLeague(code); toast("League started! Share the invite link 🎉");
+    $("lgName").value = ""; $("lgHard").checked = false; openLeague(code); toast(hard ? "Hard-mode league started! 🔥 Share the invite link" : "League started! Share the invite link 🎉");
   } catch(err){ toast("Couldn't start the league — try again"); }
 }
 async function joinLeagueSubmit(e){
@@ -1079,12 +1080,13 @@ async function joinLeagueSubmit(e){
   const code = String($("lgCode").value || "").trim().toUpperCase(), nick = cleanNick(e.target.querySelector(".nickIn").value);
   if (code.length !== 6 || !nick) return toast("Enter the 6-letter code and your nickname");
   try {
-    const rows = await api(`leagues?code=eq.${encodeURIComponent(code)}&select=code,name`);
+    const rows = await api(`leagues?code=eq.${encodeURIComponent(code)}&select=code,name,hard`);
     if (!rows || !rows.length) return toast("No league with that code");
     store.nick = nick; await joinLeague(code, nick);
-    if (!myLeagues().some(l => l.code === code)) myLeagues().push({ code, name: rows[0].name });
+    const ex = myLeagues().find(l => l.code === code);
+    if (ex) ex.hard = !!rows[0].hard; else myLeagues().push({ code, name: rows[0].name, hard: !!rows[0].hard });
     save(store); await submitScore();
-    openLeague(code); toast(`You're in ${rows[0].name}!`);
+    openLeague(code); toast(rows[0].hard ? `You're in ${rows[0].name}! 🔥 Hard mode only, so turn on Hard mode before you play` : `You're in ${rows[0].name}!`);
   } catch(err){ toast("Couldn't join — check your connection"); }
 }
 let LV = { code: null, tab: "today" };
@@ -1094,7 +1096,9 @@ function openLeague(code){
   const isAll = code === "*";
   const l = myLeagues().find(x => x.code === code);
   $("lgViewName").textContent = isAll ? "All-Ireland leaderboard" : (l ? l.name : "League");
-  $("lgViewMeta").innerHTML = isAll ? "Everyone who has finished the daily spin" : `League code <span class="lgcode">${esc(code)}</span>`;
+  const hardMeta = () => `League code <span class="lgcode">${esc(code)}</span>` + (l && l.hard ? `<br>🔥 <b>Hard mode only</b>: normal-mode games don't count here.` : "");
+  $("lgViewMeta").innerHTML = isAll ? "Everyone who has finished the daily spin" : hardMeta();
+  if (!isAll && l){ api(`leagues?code=eq.${encodeURIComponent(code)}&select=hard`).then(r => { if (r && r[0] && !!r[0].hard !== !!l.hard){ l.hard = !!r[0].hard; save(store); if (LV.code === code){ $("lgViewMeta").innerHTML = hardMeta(); loadBoard(); } } }).catch(() => {}); }
   $("lgInvite").classList.toggle("hidden", isAll); $("lgLeave").classList.toggle("hidden", isAll);
   $("tabWeek").parentElement.classList.toggle("hidden", isAll);
   loadBoard();
@@ -1118,9 +1122,10 @@ async function loadBoard(){
       if (!members.length){ box.innerHTML = `<div class="empty">No members yet.</div>`; return; }
       const ids = members.map(m => m.uid).join(",");
       const from = LV.tab === "week" ? day - 6 : day;
-      const sc = await api(`daily_scores?uid=in.(${ids})&day=gte.${from}&day=lte.${day}&select=uid,total&limit=5000`);
+      const lgHard = !!(myLeagues().find(x => x.code === LV.code) || {}).hard;
+      const sc = await api(`daily_scores?uid=in.(${ids})&day=gte.${from}&day=lte.${day}&select=uid,total,hard&limit=5000`);
       const sum = {}, played = {};
-      sc.forEach(s => { sum[s.uid] = (sum[s.uid] || 0) + s.total; played[s.uid] = (played[s.uid] || 0) + 1; });
+      sc.filter(s => !lgHard || s.hard).forEach(s => { sum[s.uid] = (sum[s.uid] || 0) + s.total; played[s.uid] = (played[s.uid] || 0) + 1; });
       rows = members.map(m => ({ uid: m.uid, nick: m.nick, score: sum[m.uid], played: played[m.uid] || 0 }));
       rows.sort((a, b) => (b.score ?? -1) - (a.score ?? -1));
     }
@@ -1137,7 +1142,7 @@ async function loadBoard(){
 async function copyInvite(){
   const l = myLeagues().find(x => x.code === LV.code); if (!l) return;
   const base = SHARE_URL || location.origin + location.pathname;
-  const text = `Join my Grand Spin league "${l.name}" 🚗\n${base}?league=${l.code}\n(or enter code ${l.code})`;
+  const text = `Join my Grand Spin league "${l.name}" 🚗${l.hard ? " (hard mode only 🔥)" : ""}\n${base}?league=${l.code}\n(or enter code ${l.code})`;
   let ok = false;
   try { await navigator.clipboard.writeText(text); ok = true; } catch(e){}
   toast(ok ? "Invite copied — paste it in the group chat" : `League code: ${l.code}`);
