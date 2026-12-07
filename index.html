@@ -51,6 +51,18 @@ main{flex:1;display:flex;flex-direction:column;max-width:1100px;width:100%;margi
 .town.dim{opacity:.35}
 .route-under{fill:none;stroke:#0d2b23;stroke-linecap:round;stroke-linejoin:round;opacity:.18}
 #map.hardmap #townsG,#map.hardmap #lmG{display:none}
+#skyG{pointer-events:none}
+@media (prefers-reduced-motion:no-preference){
+  .cloud{animation:drift 26s ease-in-out infinite alternate}
+  .cloud.c2{animation-duration:34s;animation-delay:-9s}
+  .cloud.c3{animation-duration:30s;animation-delay:-17s}
+  .gulls{animation:glide 9s ease-in-out infinite alternate}
+  .gulls.g2{animation-duration:11s;animation-delay:-4s}
+  .gull{transform-box:fill-box;transform-origin:center;animation:flap 1.1s ease-in-out infinite alternate}
+}
+@keyframes drift{from{transform:translateX(-7px)}to{transform:translateX(7px)}}
+@keyframes glide{from{transform:translate(-6px,2px)}to{transform:translate(8px,-3px)}}
+@keyframes flap{from{transform:scaleY(1)}to{transform:scaleY(.55)}}
 #lmG{pointer-events:none;transition:opacity .4s}
 #lmG.dim{opacity:.55}
 #lmG.dim .lmsign{display:none}
@@ -247,6 +259,7 @@ input[type=range]:focus-visible::-webkit-slider-thumb{outline:3px solid var(--co
         </g>
       </defs>
       <rect id="seaRect" x="-500" y="-500" width="1400" height="1400" fill="url(#waves)"/>
+      <g id="skyG"></g>
       <g id="landG"></g>
       <g id="townsG"></g>
       <g id="lmG"></g>
@@ -533,6 +546,21 @@ function fitView(points){
   return { x: cx - w / 2, y: cy - h / 2, w, h };
 }
 function scaleK(){ const r = svg.getBoundingClientRect(); const pxPerUnit = Math.min((r.width || 400) / view.w, (r.height || 400) / view.h); return 1 / pxPerUnit; }
+/* ---------------- sky: clouds + seagulls over the sea ---------------- */
+const CLOUD = (w) => `<g opacity=".92"><ellipse cx="${w*0.05}" cy="4" rx="${w*0.62}" ry="3.2" fill="#0a241c" opacity=".35"/>
+  <path d="M${-w*0.55} 2 Q${-w*0.6} -4 ${-w*0.3} -4 Q${-w*0.25} -11 ${-w*0.02} -9.5 Q${w*0.12} -15 ${w*0.32} -8.5 Q${w*0.6} -9 ${w*0.56} 2 Z" fill="#f7f1e3"/>
+  <path d="M${-w*0.55} 2 Q${-w*0.5} -1 ${-w*0.2} -0.5 Q${w*0.15} 1 ${w*0.56} -0.5 L${w*0.56} 2 Z" fill="#d9cfb8"/></g>`;
+const GULLS = (n) => Array.from({length: n}, (_, i) => { const x = i * 7 - n * 3, y = (i % 2) * 4 - 2, sc = 1 - i * 0.12;
+  return `<g transform="translate(${x},${y}) scale(${sc})"><path class="gull" style="animation-delay:-${i*0.35}s" d="M-4 0 Q-2 -2.6 0 0 Q2 -2.6 4 0" fill="none" stroke="#f3ead3" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></g>`; }).join("");
+const SKY = [
+  { x: 52, y: 26, svg: CLOUD(30), cls: "cloud" }, { x: 100, y: 62, svg: CLOUD(18), cls: "cloud c2" },
+  { x: 318, y: 22, svg: CLOUD(26), cls: "cloud c3" }, { x: 168, y: -30, svg: CLOUD(34), cls: "cloud c2" },
+  { x: 34, y: 66, svg: GULLS(3), cls: "gulls" }, { x: 330, y: 52, svg: GULLS(2), cls: "gulls g2" }, { x: 250, y: -22, svg: GULLS(3), cls: "gulls g2" }
+];
+function buildSky(){
+  const g = $("skyG");
+  SKY.forEach(o => { const n = el("g", { "data-lm": 1, "data-x": o.x, "data-y": o.y }, g); n.innerHTML = `<g class="${o.cls}">${o.svg}</g>`; });
+}
 /* ---------------- miniature landmarks ---------------- */
 const LM_SHADOW = `<ellipse cx="0" cy="5.5" rx="13" ry="2.6" fill="#0d2b23" opacity=".16"/>`;
 const PEAK = (w, h, snow) => `<path d="M${-w} 5 L${-w*0.25} ${-h} L${w} 5 Z" fill="#9b9384"/><path d="M${-w*0.25} ${-h} L${w} 5 L${w*0.15} 5 Z" fill="#7a7266"/>` +
@@ -587,7 +615,7 @@ function buildMap(){
   el("path", { d: DATA.map.path, class: "land" }, g);
   const tg = $("townsG");
   P.forEach(p => { p.dot = el("circle", { cx: p.x, cy: p.y, r: 1.6, class: "town" }, tg); });
-  buildLandmarks();
+  buildLandmarks(); buildSky();
   setView(FULL);
 }
 function rescale(){
