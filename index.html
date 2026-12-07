@@ -94,6 +94,8 @@ input[type=range]:focus-visible::-webkit-slider-thumb{outline:3px solid var(--co
 .ticks{display:flex;justify-content:space-between;font-size:11px;font-weight:800;color:var(--muted);padding:0 10px}
 .btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;padding:16px 18px;border-radius:18px;font-size:18px;font-weight:900;background:var(--ink);color:var(--accent);box-shadow:0 5px 0 #05140f;transition:transform .1s, box-shadow .1s;margin-top:14px}
 .btn:active{transform:translateY(4px);box-shadow:0 1px 0 #05140f}
+.btn.wa{background:#25d366;color:#05140f;box-shadow:0 5px 0 #128c4b;text-decoration:none}
+.btn.wa:active{box-shadow:0 1px 0 #128c4b}
 .btn.alt{background:var(--accent);color:var(--ink);box-shadow:0 5px 0 var(--accent-d)}
 .btn.alt:active{box-shadow:0 1px 0 var(--accent-d)}
 .btn.ghostbtn{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 3px var(--ink);margin-top:10px}
@@ -316,7 +318,8 @@ input[type=range]:focus-visible::-webkit-slider-thumb{outline:3px solid var(--co
       <div class="pct hidden" id="resPct"></div>
       <div class="rows" id="resRows"></div>
       <div class="sharebox" id="shareBox"></div>
-      <button class="btn alt" id="shareBtn">Copy result to share</button>
+      <a class="btn wa" id="waBtn" href="#" target="_blank" rel="noopener">Share on WhatsApp</a>
+      <button class="btn alt" id="shareBtn">Share result</button>
       <button class="lgbtn hidden" id="resLeagues"><span>Leagues</span><span>→</span></button>
       <button class="btn ghostbtn hidden" id="resPractice" aria-hidden="true" tabindex="-1">Play practice round</button>
       <a class="tipbtn" href="https://revolut.me/acieurv6w" target="_blank" rel="noopener">❤️ Support Grand Spin</a>
@@ -825,7 +828,7 @@ function shareText(){
   const url = SHARE_URL || (/^https?:/.test(location.protocol) ? location.origin + location.pathname : "");
   const head = (G.mode === "daily" ? `Grand Spin #${G.num} 🚗` : "Grand Spin (practice) 🚗") + (G.hard && G.hardAll !== false ? " 🔥Hard" : "");
   const sk = G.mode === "daily" ? currentStreak() : 0;
-  return `${head}\n${sq} ${total}/1000\n${G.scores.join(" · ")}` + (sk > 1 ? `\n🔥 ${sk}-day streak` : "") + (url ? `\n${url}` : "");
+  return `${head}\n${sq} ${total}/1000\n${G.scores.join(" · ")}` + (sk > 1 ? `\n🔥 ${sk}-day streak` : "") + (url ? `\nCan you beat me? 👇\n${url}` : "");
 }
 function showResults(){
   clearMap(); animateView(FULL, 800);
@@ -847,6 +850,7 @@ function showResults(){
     rows.appendChild(r);
   });
   $("shareBox").textContent = shareText();
+  $("waBtn").href = "https://wa.me/?text=" + encodeURIComponent(shareText());
   const sk = G.mode === "daily" ? currentStreak() : 0;
   $("resStreak").textContent = streakText(sk); $("resStreak").classList.toggle("hidden", !sk);
   $("resPct").classList.add("hidden");
@@ -859,6 +863,9 @@ function showResults(){
 }
 async function copyShare(){
   const text = shareText();
+  if (navigator.share && matchMedia("(pointer:coarse)").matches){
+    try { await navigator.share({ text }); return; } catch(e){ if (e && e.name === "AbortError") return; }
+  }
   let ok = false;
   try { if (navigator.clipboard && window.isSecureContext){ await navigator.clipboard.writeText(text); ok = true; } } catch(e){ ok = false; }
   if (!ok){
