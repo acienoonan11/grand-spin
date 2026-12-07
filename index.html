@@ -50,11 +50,7 @@ main{flex:1;display:flex;flex-direction:column;max-width:1100px;width:100%;margi
 .town{fill:#c9bb95;transition:opacity .4s}
 .town.dim{opacity:.35}
 .route-under{fill:none;stroke:#0d2b23;stroke-linecap:round;stroke-linejoin:round;opacity:.18}
-#map.hardmap #townsG,#map.hardmap #lmG{display:none}
-#lmG{pointer-events:none;transition:opacity .4s}
-#lmG.dim{opacity:.45}
-#lmG.dim .lmlbl{display:none}
-.lmlbl{font-family:var(--font);font-weight:800;font-size:8.5px;fill:#5a6b62;paint-order:stroke;stroke:var(--land);stroke-width:2.5px;stroke-linejoin:round;text-anchor:middle}
+#map.hardmap #townsG{display:none}
 .route{fill:none;stroke:var(--coral);stroke-linecap:round;stroke-linejoin:round}
 .straight{fill:none;stroke:#0d2b23;stroke-linecap:round;opacity:.35;transition:opacity .4s}
 .lbl{font-family:var(--font);font-weight:900;fill:var(--ink);paint-order:stroke;stroke:var(--land);stroke-linejoin:round;pointer-events:none}
@@ -247,7 +243,6 @@ input[type=range]:focus-visible::-webkit-slider-thumb{outline:3px solid var(--co
       </defs>
       <rect id="seaRect" x="-500" y="-500" width="1400" height="1400" fill="url(#waves)"/>
       <g id="landG"></g>
-      <g id="lmG"></g>
       <g id="townsG"></g>
       <g id="routeG"></g>
       <g id="pinsG"></g>
@@ -532,53 +527,17 @@ function fitView(points){
   return { x: cx - w / 2, y: cy - h / 2, w, h };
 }
 function scaleK(){ const r = svg.getBoundingClientRect(); const pxPerUnit = Math.min((r.width || 400) / view.w, (r.height || 400) / view.h); return 1 / pxPerUnit; }
-/* ---------------- cartoon landmarks ---------------- */
-const INK = "#0d2b23";
-const LANDMARKS = [
-  { name: "Croagh Patrick", x: 61.5, y: 171, svg:
-    `<path d="M-15 6 L-3 -14 L0 -12 L3 -15 L15 6 Z" fill="#8fae7a" stroke="${INK}" stroke-width="1.6" stroke-linejoin="round"/>
-     <path d="M-6 -4 L-1 -1 L-5 2 L1 5" fill="none" stroke="#f3ead3" stroke-width="1.3" stroke-linecap="round" stroke-dasharray="2 1.6"/>
-     <rect x="0.5" y="-19.5" width="5" height="4" fill="#fffaf0" stroke="${INK}" stroke-width="1.1"/>
-     <path d="M0 -19.5 L3 -22 L6 -19.5" fill="#ff6b57" stroke="${INK}" stroke-width="1.1" stroke-linejoin="round"/>` },
-  { name: "Carrauntoohil", x: 60.5, y: 343.5, svg:
-    `<path d="M-16 6 L-8 -8 L-4 -3 L2 -16 L8 -6 L11 -9 L16 6 Z" fill="#7f9c70" stroke="${INK}" stroke-width="1.6" stroke-linejoin="round"/>
-     <path d="M-2 -10 L2 -16 L6 -9.5 L4 -8 L2 -10 L0 -8 Z" fill="#fffaf0" stroke="${INK}" stroke-width="1" stroke-linejoin="round"/>
-     <path d="M2 -16 V-23 M-0.5 -20.5 H4.5" stroke="${INK}" stroke-width="1.4" stroke-linecap="round"/>` },
-  { name: "Croke Park", x: 275, y: 201, svg:
-    `<ellipse cx="0" cy="0" rx="15" ry="9" fill="#d9d2bd" stroke="${INK}" stroke-width="1.6"/>
-     <ellipse cx="0" cy="0" rx="10" ry="5.2" fill="#37d391" stroke="${INK}" stroke-width="1.1"/>
-     <path d="M-6 0 H6 M0 -5.2 V5.2" stroke="#fffaf0" stroke-width=".9" opacity=".9"/>
-     <path d="M-13 -5 V-13 M13 -5 V-13" stroke="${INK}" stroke-width="1.3" stroke-linecap="round"/>
-     <circle cx="-13" cy="-14" r="2" fill="#ffc531" stroke="${INK}" stroke-width="1"/>
-     <circle cx="13" cy="-14" r="2" fill="#ffc531" stroke="${INK}" stroke-width="1"/>` },
-  { name: "Cliffs of Moher", x: 77.5, y: 250, svg:
-    `<path d="M-2 -12 L12 -12 L12 6 L-2 6 L-5 0 L-2 -5 Z" fill="#b59a6e" stroke="${INK}" stroke-width="1.6" stroke-linejoin="round"/>
-     <path d="M-2 -12 L12 -12 L12 -9 L-2 -9 Z" fill="#8fae7a" stroke="${INK}" stroke-width="1.1" stroke-linejoin="round"/>
-     <path d="M-14 4 q2.5 -2.5 5 0 t5 0 M-15 8 q2.5 -2.5 5 0 t5 0" fill="none" stroke="#5fb2d6" stroke-width="1.4" stroke-linecap="round"/>` },
-  { name: "Giant's Causeway", x: 251, y: 27, svg:
-    `<path d="M-12 6 V-2 L-9 -4 L-6 -2 V6 Z M-6 6 V-6 L-3 -8 L0 -6 V6 Z M0 6 V-10 L3 -12 L6 -10 V6 Z M6 6 V-4 L9 -6 L12 -4 V6 Z" fill="#6e7a7e" stroke="${INK}" stroke-width="1.3" stroke-linejoin="round"/>
-     <path d="M-9 -4 V6 M-3 -8 V6 M3 -12 V6 M9 -6 V6" stroke="#9aa6aa" stroke-width=".8"/>` }
-];
-function buildLandmarks(){
-  const g = $("lmG");
-  LANDMARKS.forEach(m => {
-    const n = el("g", { "data-lm": 1, "data-x": m.x, "data-y": m.y }, g);
-    n.innerHTML = m.svg + `<text class="lmlbl" y="16">${m.name}</text>`;
-  });
-}
 function buildMap(){
   const g = $("landG");
   el("path", { d: DATA.map.path, class: "land-shadow", transform: "translate(2.5,4)" }, g);
   el("path", { d: DATA.map.path, class: "land" }, g);
   const tg = $("townsG");
   P.forEach(p => { p.dot = el("circle", { cx: p.x, cy: p.y, r: 1.6, class: "town" }, tg); });
-  buildLandmarks();
   setView(FULL);
 }
 function rescale(){
   const k = scaleK();
   P.forEach(p => p.dot.setAttribute("r", (p.tier === 1 ? 3.2 : 2.6) * k));
-  document.querySelectorAll("[data-lm]").forEach(n => n.setAttribute("transform", `translate(${n.dataset.x},${n.dataset.y}) scale(${k})`));
   document.querySelectorAll("[data-pin]").forEach(n => { const x = +n.dataset.x, y = +n.dataset.y; n.setAttribute("transform", `translate(${x},${y}) scale(${k})`); });
   document.querySelectorAll("#routeG .route").forEach(n => n.setAttribute("stroke-width", 5 * k));
   document.querySelectorAll("#routeG .route-under").forEach(n => n.setAttribute("stroke-width", 9 * k));
@@ -612,7 +571,7 @@ function makePin(p, cls, labelSide){
   t.textContent = p.name;
   return g;
 }
-function clearMap(){ $("pinsG").innerHTML = ""; $("routeG").innerHTML = ""; P.forEach(p => p.dot.classList.remove("dim")); $("lmG").classList.remove("dim"); }
+function clearMap(){ $("pinsG").innerHTML = ""; $("routeG").innerHTML = ""; P.forEach(p => p.dot.classList.remove("dim")); }
 function labelSide(p, other){
   // put labels away from the other point, but keep them inside the island-ish area
   let s = p.x >= other.x ? 1 : -1;
@@ -624,7 +583,7 @@ function showPair(d, force){
   svg.classList.toggle("hardmap", !!(G && G.hard && !force));
   if (G && G.hard && !force) return animateView(FULL, 700);
   const A = P[d.a], B = P[d.b];
-  P.forEach(p => { if (p !== A && p !== B) p.dot.classList.add("dim"); }); $("lmG").classList.add("dim");
+  P.forEach(p => { if (p !== A && p !== B) p.dot.classList.add("dim"); });
   el("line", { x1: A.x, y1: A.y, x2: B.x, y2: B.y, class: "straight", id: "straightLine" }, $("routeG"));
   makePin(A, "pin-a", labelSide(A, B)); makePin(B, "pin-b", labelSide(B, A));
   rescale();
