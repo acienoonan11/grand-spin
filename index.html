@@ -177,6 +177,10 @@ input[type=range]:focus-visible::-webkit-slider-thumb{outline:3px solid var(--co
 .pct{text-align:center;font-weight:800;font-size:14px;color:#56695f;margin:2px 0 6px}
 .tipbtn{display:block;text-align:center;margin-top:12px;padding:10px 14px;border-radius:14px;font-size:14px;font-weight:800;color:var(--ink);background:#fff3c4;text-decoration:none;box-shadow:inset 0 0 0 2px var(--ink)}
 .tipbtn:hover{background:#ffe98a}
+.lgcta{display:block;width:100%;text-align:left;margin-top:12px;padding:14px 16px;border-radius:18px;background:var(--accent,#ffc531);color:var(--ink);box-shadow:inset 0 0 0 3px var(--ink),0 5px 0 var(--ink);font:inherit;cursor:pointer}
+.lgcta b{display:block;font-size:17px;font-weight:900}
+.lgcta span{display:block;font-size:13.5px;font-weight:700;opacity:.85;margin-top:2px}
+.lgcta:active{transform:translateY(3px);box-shadow:inset 0 0 0 3px var(--ink),0 2px 0 var(--ink)}
 .lgbtn{display:flex;align-items:center;justify-content:space-between;width:100%;padding:15px 18px;border-radius:18px;font-size:17px;font-weight:900;background:#f4ecd6;color:var(--ink);margin-top:10px;box-shadow:inset 0 0 0 3px var(--ink);text-transform:uppercase;letter-spacing:.4px}
 .lgbtn span:last-child{font-size:22px}
 .tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0 12px}
@@ -339,6 +343,7 @@ input[type=range]:focus-visible::-webkit-slider-thumb{outline:3px solid var(--co
       <div class="sharebox" id="shareBox"></div>
       <a class="btn wa" id="waBtn" href="#" target="_blank" rel="noopener">Share on WhatsApp</a>
       <button class="btn alt" id="shareBtn">Share result</button>
+      <button class="lgcta hidden" id="resLgStart"><b>🏆 Playing with mates?</b><span>Start a league for your group chat. Free, 10 seconds.</span></button>
       <button class="lgbtn hidden" id="resLeagues"><span>Leagues</span><span>→</span></button>
       <button class="btn ghostbtn hidden" id="resPractice" aria-hidden="true" tabindex="-1">Play practice round</button>
       <a class="tipbtn" href="https://revolut.me/acieurv6w" target="_blank" rel="noopener">❤️ Support Grand Spin</a>
@@ -415,6 +420,7 @@ input[type=range]:focus-visible::-webkit-slider-thumb{outline:3px solid var(--co
         <button role="tab" id="tabWeek" aria-selected="false">Last 7 days</button>
       </div>
       <div class="board" id="lgBoard"></div>
+      <a class="btn wa" id="lgWa" href="#" target="_blank" rel="noopener">Invite on WhatsApp</a>
       <button class="btn alt" id="lgInvite">Copy invite link</button>
       <button class="linkbtn" id="lgLeave">Leave this league</button>
     </div>
@@ -913,7 +919,10 @@ function shareText(){
   const url = SHARE_URL || (/^https?:/.test(location.protocol) ? location.origin + location.pathname : "");
   const head = (G.mode === "daily" ? `Grand Spin #${G.num} 🚗` : "Grand Spin (practice) 🚗") + (G.hard && G.hardAll !== false ? " 🔥Hard" : "");
   const sk = G.mode === "daily" ? currentStreak() : 0;
-  return `${head}\n${sq} ${total}/1000\n${G.scores.join(" · ")}` + (sk > 1 ? `\n🔥 ${sk}-day streak` : "") + (url ? `\nCan you beat me? 👇\n${url}` : "");
+  const L = (typeof LEAGUES_ON !== "undefined" && LEAGUES_ON && G.mode === "daily") ? myLeagues() : [];
+  const lg = L.length ? L[L.length - 1] : null;
+  const tail = !url ? "" : lg ? `\nJoin my league "${lg.name}"${lg.hard ? " 🔥" : ""} 👇\n${url}?league=${lg.code}` : `\nCan you beat me? 👇\n${url}`;
+  return `${head}\n${sq} ${total}/1000\n${G.scores.join(" · ")}` + (sk > 1 ? `\n🔥 ${sk}-day streak` : "") + tail;
 }
 function showResults(){
   clearMap(); animateView(FULL, 800);
@@ -939,7 +948,9 @@ function showResults(){
   const sk = G.mode === "daily" ? currentStreak() : 0;
   $("resStreak").textContent = streakText(sk); $("resStreak").classList.toggle("hidden", !sk);
   $("resPct").classList.add("hidden");
-  $("resLeagues").classList.toggle("hidden", !LEAGUES_ON);
+  const noLg = LEAGUES_ON && G.mode === "daily" && !myLeagues().length;
+  $("resLgStart").classList.toggle("hidden", !noLg);
+  $("resLeagues").classList.toggle("hidden", !LEAGUES_ON || noLg);
   if (G.mode === "daily" && LEAGUES_ON){ submitScore().then(showPercentile); }
   $("nextDaily").classList.toggle("hidden", G.mode !== "daily");
   $("resPractice").textContent = G.mode === "daily" ? "Play practice round" : "Another practice round";
@@ -1072,7 +1083,7 @@ async function startLeague(e){
     store.nick = nick; await joinLeague(code, nick);
     myLeagues().push({ code, name, hard }); save(store);
     await submitScore();
-    $("lgName").value = ""; $("lgHard").checked = false; openLeague(code); toast(hard ? "Hard-mode league started! 🔥 Share the invite link" : "League started! Share the invite link 🎉");
+    $("lgName").value = ""; $("lgHard").checked = false; refreshShare(); openLeague(code); toast(hard ? "Hard-mode league started! 🔥 Share the invite link" : "League started! Share the invite link 🎉");
   } catch(err){ toast("Couldn't start the league — try again"); }
 }
 async function joinLeagueSubmit(e){
@@ -1085,7 +1096,7 @@ async function joinLeagueSubmit(e){
     store.nick = nick; await joinLeague(code, nick);
     const ex = myLeagues().find(l => l.code === code);
     if (ex) ex.hard = !!rows[0].hard; else myLeagues().push({ code, name: rows[0].name, hard: !!rows[0].hard });
-    save(store); await submitScore();
+    save(store); await submitScore(); refreshShare();
     openLeague(code); toast(rows[0].hard ? `You're in ${rows[0].name}! 🔥 Hard mode only, so turn on Hard mode before you play` : `You're in ${rows[0].name}!`);
   } catch(err){ toast("Couldn't join — check your connection"); }
 }
@@ -1099,7 +1110,8 @@ function openLeague(code){
   const hardMeta = () => `League code <span class="lgcode">${esc(code)}</span>` + (l && l.hard ? `<br>🔥 <b>Hard mode only</b>: normal-mode games don't count here.` : "");
   $("lgViewMeta").innerHTML = isAll ? "Everyone who has finished the daily spin" : hardMeta();
   if (!isAll && l){ api(`leagues?code=eq.${encodeURIComponent(code)}&select=hard`).then(r => { if (r && r[0] && !!r[0].hard !== !!l.hard){ l.hard = !!r[0].hard; save(store); if (LV.code === code){ $("lgViewMeta").innerHTML = hardMeta(); loadBoard(); } } }).catch(() => {}); }
-  $("lgInvite").classList.toggle("hidden", isAll); $("lgLeave").classList.toggle("hidden", isAll);
+  $("lgInvite").classList.toggle("hidden", isAll); $("lgLeave").classList.toggle("hidden", isAll); $("lgWa").classList.toggle("hidden", isAll || !l);
+  if (!isAll && l) $("lgWa").href = "https://wa.me/?text=" + encodeURIComponent(inviteText(l));
   $("tabWeek").parentElement.classList.toggle("hidden", isAll);
   loadBoard();
 }
@@ -1139,6 +1151,16 @@ async function loadBoard(){
     }).join("");
   } catch(err){ box.innerHTML = `<div class="empty">Couldn't load the leaderboard. Check your connection.</div>`; }
 }
+function refreshShare(){
+  if (!G || G.scores.length < ROUNDS) return;
+  try { $("shareBox").textContent = shareText(); $("waBtn").href = "https://wa.me/?text=" + encodeURIComponent(shareText()); } catch(e){}
+  const noLg = LEAGUES_ON && G.mode === "daily" && !myLeagues().length;
+  $("resLgStart").classList.toggle("hidden", !noLg); $("resLeagues").classList.toggle("hidden", !LEAGUES_ON || noLg);
+}
+function inviteText(l){
+  const base = SHARE_URL || location.origin + location.pathname;
+  return `Join my Grand Spin league "${l.name}" 🚗${l.hard ? " (hard mode only 🔥)" : ""}\n${base}?league=${l.code}\n(or enter code ${l.code})`;
+}
 async function copyInvite(){
   const l = myLeagues().find(x => x.code === LV.code); if (!l) return;
   const base = SHARE_URL || location.origin + location.pathname;
@@ -1157,6 +1179,7 @@ function initLeagues(){
   if (!LEAGUES_ON) return;
   ["leagueBtn", "introLeagues"].forEach(id => $(id).classList.remove("hidden"));
   $("leagueBtn").onclick = () => openLeagues(); $("introLeagues").onclick = () => openLeagues(); $("resLeagues").onclick = () => openLeagues();
+  $("resLgStart").onclick = () => { openLeagues(); setTab("start"); setTimeout(() => { try { $("lgName").focus(); } catch(e){} }, 150); };
   $("tabStart").onclick = () => setTab("start"); $("tabJoin").onclick = () => setTab("join");
   $("startForm").addEventListener("submit", startLeague); $("joinForm").addEventListener("submit", joinLeagueSubmit);
   $("openAll").onclick = () => openLeague("*"); $("lgBack").onclick = () => openLeagues();
