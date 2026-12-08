@@ -191,7 +191,7 @@ input[type=range]:focus-visible::-webkit-slider-thumb{outline:3px solid var(--co
 .lobby .pl{display:flex;justify-content:space-between;align-items:center;padding:12px 14px;border-radius:14px;background:#f4ecd6;font-weight:900}
 .lobby .pl i{font-style:normal;font-size:13px;font-weight:800;opacity:.75}
 .lobby .count{font-size:44px;font-weight:900;text-align:center}
-.opppill{position:absolute;left:10px;bottom:10px;z-index:3;padding:8px 12px;border-radius:999px;background:var(--ink);color:#fffaf0;font-weight:900;font-size:13.5px;box-shadow:0 3px 0 #000;max-width:62%}
+.opppill{position:absolute;left:10px;bottom:10px;z-index:3;padding:8px 12px;border-radius:14px;line-height:1.35;background:var(--ink);color:#fffaf0;font-weight:900;font-size:13.5px;box-shadow:0 3px 0 #000;max-width:62%}
 .opppill b{color:var(--accent)}
 .lgcta{display:block;width:100%;text-align:left;margin-top:12px;padding:14px 16px;border-radius:18px;background:var(--accent,#ffc531);color:var(--ink);box-shadow:inset 0 0 0 3px var(--ink),0 5px 0 var(--ink);font:inherit;cursor:pointer}
 .lgcta b{display:block;font-size:17px;font-weight:900}
@@ -307,7 +307,7 @@ input[type=range]:focus-visible::-webkit-slider-thumb{outline:3px solid var(--co
       <button class="btn alt" id="playDaily">Play today's spin</button>
       <button class="btn ghostbtn hidden" id="playPractice" aria-hidden="true" tabindex="-1">Practice (unlimited)</button>
       <button class="lgbtn hidden" id="introLeagues"><span>Leagues</span><span>→</span></button>
-      <button class="lgbtn duelbtn hidden" id="introDuel"><span>⚔️ Play a friend live</span><span>→</span></button>
+      <button class="lgbtn duelbtn hidden" id="introDuel"><span>⚔️ Play friends live</span><span>→</span></button>
       <div class="streak small hidden" id="introStreak"></div>
       <label class="toggle" for="hardToggle"><span>Hard mode 🔥<b class="hm">For experts</b><small>No dots, no hints. The two places stay hidden until you lock in.</small></span><input type="checkbox" id="hardToggle" role="switch"></label>
       <div class="foot"><b>How times are calculated:</b> typical off-peak, centre-to-centre drive times from real road routing (OpenStreetMap via OSRM), lightly calibrated against well-known journey times, so everyone gets the same answer. Real trips vary with traffic, tractors and tea stops.</div>
@@ -362,7 +362,7 @@ input[type=range]:focus-visible::-webkit-slider-thumb{outline:3px solid var(--co
       <div class="sharebox" id="shareBox"></div>
       <a class="btn wa" id="waBtn" href="#" target="_blank" rel="noopener">Share on WhatsApp</a>
       <button class="btn alt" id="shareBtn">Share result</button>
-      <button class="chbtn hidden" id="resDuel">⚔️ Play a friend live<small>Same 5 routes, at the same time. Winner takes the bragging rights.</small></button>
+      <button class="chbtn hidden" id="resDuel">⚔️ Play friends live<small>Up to 4 players · same 5 routes, at the same time</small></button>
       <button class="btn ghostbtn hidden" id="duelDaily">Play today's daily spin</button>
       <button class="lgcta hidden" id="resLgStart"><b>🏆 Playing with mates?</b><span>Start a league for your group chat. Free, 10 seconds.</span></button>
       <button class="lgbtn hidden" id="resLeagues"><span>Leagues</span><span>→</span></button>
@@ -403,6 +403,7 @@ input[type=range]:focus-visible::-webkit-slider-thumb{outline:3px solid var(--co
     </form>
     <div id="duelLobby" class="hidden">
       <div class="lobby" id="duelPlayers"></div>
+      <button class="btn alt hidden" id="duelStart">Start game</button>
       <a class="btn wa" id="duelWa" href="#" target="_blank" rel="noopener">Send invite on WhatsApp</a>
       <button class="btn alt" id="duelCopy">Copy invite link</button>
     </div>
@@ -820,9 +821,9 @@ function practiceGame(){
   const pairs = choosePairs(mulberry32((Math.random() * 2 ** 32) >>> 0));
   return { mode: "practice", hard: !!store.hard, num: 0, pairs, guesses: [], scores: [], round: 0 };
 }
-/* ---------------- live 1v1 duels (Supabase Realtime broadcast) ---------------- */
-const DUELS_PER_DAY = 5;
-let DUEL = null;   // { code, seed, host, key, ch, opp:{nick,scores,guesses,key,left}, started, hostNick }
+/* ---------------- live games, 2-4 players (Supabase Realtime broadcast) ---------------- */
+const DUELS_PER_DAY = 5, DUEL_MAX = 4;
+let DUEL = null;   // { code, seed, host, hostNick, key, ch, players:{key:{nick,scores,guesses,left,host}}, roster:[keys], started, rematch }
 let SB = null;
 function loadSupabase(){
   if (SB) return Promise.resolve(SB);
@@ -835,36 +836,43 @@ function loadSupabase(){
 }
 function duelsLeft(){ const k = todayInfo().key; store.duels = store.duels && store.duels.day === k ? store.duels : { day: k, n: 0 }; return DUELS_PER_DAY - store.duels.n; }
 function duelLink(){ const base = SHARE_URL || location.origin + location.pathname; return `${base}?duel=${DUEL.code}-${DUEL.seed.toString(36)}&h=${encodeURIComponent(DUEL.hostNick || "")}`; }
-function duelGame(){ return { mode: "duel", hard: !!store.hard, num: 0, seed: DUEL.seed, pairs: choosePairs(mulberry32(DUEL.seed)), guesses: [], scores: [], round: 0, opp: DUEL.opp }; }
+function duelGame(){ return { mode: "duel", hard: !!store.hard, num: 0, seed: DUEL.seed, pairs: choosePairs(mulberry32(DUEL.seed)), guesses: [], scores: [], round: 0 }; }
 function duelSend(msg){ try { DUEL && DUEL.ch && DUEL.ch.send({ type: "broadcast", event: "d", payload: Object.assign({ from: DUEL.key }, msg) }); } catch(e){} }
 function leaveDuel(){ if (!DUEL) return; try { duelSend({ t: "bye" }); DUEL.ch && SB && SB.removeChannel(DUEL.ch); } catch(e){} DUEL = null; $("oppPill").classList.add("hidden"); }
+function newDuel(o){ return Object.assign({ key: Math.random().toString(36).slice(2, 10), players: {}, roster: null, started: false }, o); }
+function others(){ return DUEL ? Object.entries(DUEL.players).filter(([k]) => k !== DUEL.key && (!DUEL.roster || DUEL.roster.includes(k))).map(([k, v]) => Object.assign({ key: k }, v)) : []; }
+function othersNames(){ const o = others().map(p => p.nick); return o.length ? o.join(", ") : "friends"; }
 function openDuelModal(join){
-  // join = { code, seed, hostNick } when arriving from an invite link
   $("duelNick").value = store.nick || "";
   $("duelForm").classList.remove("hidden"); $("duelLobby").classList.add("hidden");
   $("duelModal").dataset.join = join ? JSON.stringify(join) : "";
   if (join){
     $("duelTitle").textContent = join.hostNick ? `⚔️ ${join.hostNick} wants to play you live!` : "⚔️ You've been invited to a live game!";
-    $("duelText").textContent = `Same 5 routes, ${ROUND_SECS} seconds each, at the same time. Highest score on each route wins the round.`;
+    $("duelText").textContent = `Up to ${DUEL_MAX} players, same 5 routes, ${ROUND_SECS} seconds each, all at the same time. Highest total wins.`;
     $("duelGo").textContent = "Join the game"; $("duelGo").disabled = false;
   } else {
     const left = duelsLeft();
-    $("duelTitle").textContent = "⚔️ Play a friend live";
-    $("duelText").textContent = left > 0 ? "Create a game and send the link to a friend. When they join, you both play the same 5 routes at the same time and see each other's scores live." : "You've hosted today's 5 live games. Come back tomorrow, or join a friend's game!";
+    $("duelTitle").textContent = "⚔️ Play friends live";
+    $("duelText").textContent = left > 0 ? `Create a game and send the link to up to ${DUEL_MAX - 1} friends. Start when everyone's in: you all play the same 5 routes at the same time and see each other's scores live.` : "You've hosted today's 5 live games. Come back tomorrow, or join a friend's game!";
     $("duelGo").textContent = "Create a game"; $("duelGo").disabled = left <= 0;
   }
   $("duelModal").classList.remove("hidden");
 }
 function renderLobby(){
   if (!DUEL) return;
-  const me = esc(store.nick || "You"), opp = DUEL.opp;
-  let html = `<div class="pl"><span>${me} (you)</span><i>${DUEL.host ? "host" : "ready"}</i></div>`;
-  html += opp.nick ? `<div class="pl"><span>${esc(opp.nick)}</span><i>${opp.left ? "left 😕" : "ready ✅"}</i></div>` : `<div class="pl"><span>Waiting for your friend…</span><i>⏳</i></div>`;
+  const o = others().slice(0, DUEL_MAX - 1);
+  let html = `<div class="pl"><span>${esc(store.nick || "You")} (you)</span><i>${DUEL.host ? "host" : "ready ✅"}</i></div>`;
+  o.forEach(p => { html += `<div class="pl"><span>${esc(p.nick)}</span><i>${p.left ? "left 😕" : p.host ? "host" : "ready ✅"}</i></div>`; });
+  if (DUEL.host && o.length < DUEL_MAX - 1) html += `<div class="pl"><span>${o.length ? "Room for " + (DUEL_MAX - 1 - o.length) + " more…" : "Waiting for friends to join…"}</span><i>⏳</i></div>`;
   if (DUEL.countdown) html += `<div class="count">${DUEL.countdown}</div>`;
   $("duelPlayers").innerHTML = html;
-  const showInvite = DUEL.host && !opp.nick;
-  $("duelWa").classList.toggle("hidden", !showInvite); $("duelCopy").classList.toggle("hidden", !showInvite);
-  if (showInvite) $("duelWa").href = "https://wa.me/?text=" + encodeURIComponent(`⚔️ ${store.nick} wants to play you live on Grand Spin! Tap to join 👇\n${duelLink()}`);
+  const inLobby = DUEL.host && !DUEL.started;
+  $("duelWa").classList.toggle("hidden", !inLobby || o.length >= DUEL_MAX - 1); $("duelCopy").classList.toggle("hidden", !inLobby || o.length >= DUEL_MAX - 1);
+  const ready = o.filter(p => !p.left).length;
+  $("duelStart").classList.toggle("hidden", !inLobby);
+  $("duelStart").disabled = ready < 1;
+  $("duelStart").textContent = ready < 1 ? "Start (waiting for a friend)" : `Start game · ${ready + 1} players`;
+  if (inLobby) $("duelWa").href = "https://wa.me/?text=" + encodeURIComponent(`⚔️ ${store.nick} wants to play you live on Grand Spin! Tap to join 👇\n${duelLink()}`);
 }
 async function connectDuel(){
   await loadSupabase();
@@ -872,25 +880,33 @@ async function connectDuel(){
   DUEL.ch = ch;
   ch.on("presence", { event: "sync" }, () => {
     if (!DUEL || DUEL.ch !== ch) return;
-    const st = ch.presenceState(); const others = Object.keys(st).filter(k => k !== DUEL.key);
-    if (!DUEL.opp.key && others.length){
-      const k = others[0], meta = (st[k] && st[k][0]) || {};
-      if (!DUEL.host && !meta.host){ return; }
-      DUEL.opp.key = k; DUEL.opp.nick = String(meta.nick || "Friend").slice(0, 20); DUEL.opp.left = false;
-      if (DUEL.host && !DUEL.started) setTimeout(() => { if (DUEL && !DUEL.started){ duelSend({ t: "start" }); beginCountdown(); } }, 900);
-      renderLobby(); updateOppPill();
-    } else if (DUEL.opp.key && !others.includes(DUEL.opp.key) && !DUEL.opp.left){
-      DUEL.opp.left = true; renderLobby(); updateOppPill(); if (DUEL.started) toast(`${DUEL.opp.nick} left the game`);
-    } else if (DUEL.opp.key && others.includes(DUEL.opp.key) && DUEL.opp.left){ DUEL.opp.left = false; renderLobby(); updateOppPill(); }
+    const st = ch.presenceState(), keys = Object.keys(st).filter(k => k !== DUEL.key);
+    keys.forEach(k => {
+      const meta = (st[k] && st[k][0]) || {};
+      if (!DUEL.players[k]){
+        if (DUEL.started && (!DUEL.roster || !DUEL.roster.includes(k))) return; // late joiners can't enter a running game
+        if (DUEL.host && !DUEL.started && Object.keys(DUEL.players).filter(x => x !== DUEL.key).length >= DUEL_MAX - 1) return; // host keeps the lobby to 4
+        DUEL.players[k] = { nick: String(meta.nick || "Friend").slice(0, 20), scores: [], guesses: [], left: false, host: !!meta.host };
+      } else if (DUEL.players[k].left){ DUEL.players[k].left = false; }
+    });
+    Object.entries(DUEL.players).forEach(([k, p]) => { if (k !== DUEL.key && !keys.includes(k) && !p.left){ p.left = true; if (DUEL.started) toast(`${p.nick} left the game`); } });
+    if (DUEL.host && DUEL.started) duelSend({ t: "roster", roster: DUEL.roster });
+    renderLobby(); updateOppPill();
   });
   ch.on("broadcast", { event: "d" }, ({ payload: m }) => {
-    if (!DUEL || !m || (DUEL.opp.key && m.from !== DUEL.opp.key)) return;
-    if (m.t === "start" && !DUEL.started) beginCountdown();
-    else if (m.t === "lock" && Number.isInteger(m.r) && m.r >= 0 && m.r < ROUNDS){
-      DUEL.opp.scores[m.r] = clamp(+m.s || 0, 0, 100); DUEL.opp.guesses[m.r] = +m.g || 0; DUEL.opp.round = m.r + 1;
+    if (!DUEL || !m || !m.from) return;
+    const pl = DUEL.players[m.from];
+    if (m.t === "start"){
+      if (DUEL.started || !pl || !pl.host) return;
+      DUEL.roster = Array.isArray(m.roster) ? m.roster.slice(0, DUEL_MAX) : null;
+      if (DUEL.roster && !DUEL.roster.includes(DUEL.key)){ $("duelText").textContent = "Sorry, this game is full or has already started. Start your own!"; return; }
+      beginCountdown();
+    } else if (m.t === "roster" && pl && pl.host && Array.isArray(m.roster)){ DUEL.roster = m.roster.slice(0, DUEL_MAX); }
+    else if (m.t === "lock" && pl && Number.isInteger(m.r) && m.r >= 0 && m.r < ROUNDS){
+      pl.scores[m.r] = clamp(+m.s || 0, 0, 100); pl.guesses[m.r] = +m.g || 0;
       updateOppPill(); onOppProgress(m.r);
-    } else if (m.t === "rematch" && m.code && Number.isInteger(m.seed)){
-      DUEL.rematch = { code: m.code, seed: m.seed, hostNick: DUEL.opp.nick }; showRematchOffer();
+    } else if (m.t === "rematch" && pl && m.code && Number.isInteger(m.seed)){
+      DUEL.rematch = { code: m.code, seed: m.seed, hostNick: pl.nick }; showRematchOffer();
     }
   });
   await new Promise((res, rej) => { const tm = setTimeout(() => rej(new Error("timeout")), 10000); ch.subscribe(st => { if (st === "SUBSCRIBED"){ clearTimeout(tm); res(); } }); });
@@ -904,17 +920,28 @@ async function submitDuelForm(e){
   if (!join){ if (duelsLeft() <= 0) return toast("No live games left today"); store.duels.n++; }
   save(store);
   leaveDuel();
-  DUEL = { code: join ? join.code : genCode(), seed: join ? join.seed : (Math.random() * 2 ** 31) >>> 0, host: !join, hostNick: join ? join.hostNick : nick,
-           key: Math.random().toString(36).slice(2, 10), opp: { nick: join ? join.hostNick : "", scores: [], guesses: [], round: 0, key: null, left: false }, started: false };
-  if (join) DUEL.opp.nick = "";
+  DUEL = newDuel({ code: join ? join.code : genCode(), seed: join ? join.seed : (Math.random() * 2 ** 31) >>> 0, host: !join, hostNick: join ? join.hostNick : nick });
+  await enterLobby(join ? "Connecting…" : `Send the link to up to ${DUEL_MAX - 1} friends, then tap Start when everyone's in.`, !!join);
+}
+async function enterLobby(text, isGuest){
   $("duelForm").classList.add("hidden"); $("duelLobby").classList.remove("hidden");
-  $("duelText").textContent = join ? "Connecting…" : "Send the link to a friend. The game starts as soon as they join.";
+  $("duelText").textContent = text; $("duelModal").classList.remove("hidden");
   renderLobby();
   try { await connectDuel(); } catch(err){ toast("Couldn't connect. Check your connection and try again"); leaveDuel(); $("duelModal").classList.add("hidden"); return; }
-  if (join){
-    $("duelText").textContent = "Connected! Waiting for the host…";
-    setTimeout(() => { if (DUEL && !DUEL.opp.key && !DUEL.started){ $("duelText").textContent = "The host isn't here any more. Ask them for a new link, or start your own game."; } }, 6000);
+  if (isGuest){
+    $("duelText").textContent = "You're in! Waiting for the host to start…";
+    setTimeout(() => { if (DUEL && !DUEL.started && others().filter(p => !p.left).length >= DUEL_MAX){ $("duelText").textContent = `Sorry, this game is full (${DUEL_MAX} players max). Start your own!`; leaveDuel(); } }, 1500);
+    setTimeout(() => { if (DUEL && !DUEL.started && !others().some(p => p.host && !p.left)) $("duelText").textContent = "The host isn't here any more. Ask them for a new link, or start your own game."; }, 6000);
   }
+}
+function hostStart(){
+  if (!DUEL || !DUEL.host || DUEL.started) return;
+  const o = others().filter(p => !p.left).slice(0, DUEL_MAX - 1);
+  if (!o.length) return toast("Wait for at least one friend to join");
+  DUEL.roster = [DUEL.key].concat(o.map(p => p.key));
+  Object.keys(DUEL.players).forEach(k => { if (!DUEL.roster.includes(k)) delete DUEL.players[k]; });
+  duelSend({ t: "start", roster: DUEL.roster });
+  beginCountdown();
 }
 function beginCountdown(){
   if (!DUEL || DUEL.started) return;
@@ -927,61 +954,74 @@ function beginCountdown(){
     G = duelGame(); startRound();
   }, 1000);
 }
+function pTotal(sc){ return weightedTotal(Array.from({ length: ROUNDS }, (_, i) => sc[i] || 0)); }
 function updateOppPill(){
   const p = $("oppPill");
   if (!DUEL || !DUEL.started || !G || G.mode !== "duel"){ p.classList.add("hidden"); return; }
-  const o = DUEL.opp, done = o.scores.filter(x => x != null).length, tot = weightedTotal(o.scores.map(x => x || 0));
-  p.innerHTML = o.left ? `⚔️ ${esc(o.nick)} left the game` : `⚔️ ${esc(o.nick)} · <b>${tot}</b> · ${done >= ROUNDS ? "finished ✅" : o.scores[G.round] != null ? "locked in ✅" : `round ${Math.min(done + 1, ROUNDS)}`}`;
-  p.classList.remove("hidden");
+  p.innerHTML = others().map(o => {
+    const done = o.scores.filter(x => x != null).length;
+    return o.left ? `${esc(o.nick)} left` : `${esc(o.nick)} <b>${pTotal(o.scores)}</b> ${done >= ROUNDS ? "🏁" : o.scores[G.round] != null ? "✅" : "⏳"}`;
+  }).join("<br>");
+  p.classList.toggle("hidden", !others().length);
 }
 function oppRoundText(r){
-  const o = DUEL && DUEL.opp; if (!o) return "";
-  const os = o.scores[r], ms = G.scores[r];
-  if (os == null) return `⏳ ${o.nick} is still guessing… `;
-  return ms > os ? `✅ You win this round: ${ms} vs ${os}. ` : ms < os ? `❌ ${o.nick} wins this round: ${os} vs ${ms}. ` : `🤝 Level: ${ms} each. `;
+  if (!DUEL) return "";
+  const o = others(), ms = G.scores[r], waiting = o.filter(p => p.scores[r] == null && !p.left);
+  const done = o.filter(p => p.scores[r] != null);
+  const best = Math.max(ms, ...done.map(p => p.scores[r]));
+  let t = done.length ? done.map(p => `${p.nick} ${p.scores[r]}`).join(" · ") + ". " : "";
+  if (waiting.length) return `⏳ ${waiting.map(p => p.nick).join(", ")} still guessing… ${t}`;
+  const winners = done.filter(p => p.scores[r] === best).map(p => p.nick);
+  return (ms === best && !winners.length ? `🥇 You won this round with ${ms}! ` : ms === best ? `🤝 Joint best with ${ms}! ` : `❌ ${winners.join(" & ")} won this round. `) + t;
 }
 function onOppProgress(r){
   if (!G || G.mode !== "duel") return;
   if (!$("revealPanel").classList.contains("hidden") && G.scores.length === r + 1){ $("rFun").textContent = oppRoundText(r) + ($("rFun").dataset.base || ""); }
   if (!$("resultsPanel").classList.contains("hidden")) renderDuelResults();
 }
-function duelTally(){ let me = 0, them = 0; G.scores.forEach((s, i) => { const o = DUEL.opp.scores[i]; if (o == null) return; if (s > o) me++; else if (o > s) them++; }); return { me, them }; }
-function oppFinished(){ return DUEL && DUEL.opp.scores.filter(x => x != null).length >= ROUNDS; }
+function allFinished(){ return others().every(p => p.left || p.scores.filter(x => x != null).length >= ROUNDS); }
+function standings(){
+  const list = [{ nick: (store.nick || "You") + " (you)", me: true, total: weightedTotal(G.scores), done: true }]
+    .concat(others().map(p => ({ nick: p.nick, total: pTotal(p.scores), done: p.scores.filter(x => x != null).length >= ROUNDS, left: p.left })));
+  return list.sort((a, b) => b.total - a.total);
+}
+const MEDALS = ["🥇", "🥈", "🥉", "4️⃣"];
 function renderDuelResults(){
   if (!DUEL) return;
-  const o = DUEL.opp, total = weightedTotal(G.scores), fin = oppFinished();
+  const o = others(), fin = allFinished();
   const rows = $("resRows"); rows.innerHTML = "";
   G.pairs.forEach((d, i) => {
-    const s = G.scores[i], os = o.scores[i], r = document.createElement("div");
-    r.className = "row " + (os == null ? "" : s > os ? "win" : s < os ? "lose" : "");
-    r.innerHTML = `<span>${os == null ? "⏳" : s > os ? "✅" : s < os ? "❌" : "🤝"}</span><div>${P[d.a].name} → ${P[d.b].name}<div class="rt">${fmt(G.guesses[i])} you · ${o.guesses[i] ? fmt(o.guesses[i]) + " " + esc(o.nick) + " · " : ""}${fmt(d.mins)} actual</div></div><div class="sc">${s}<small class="vs">vs ${os == null ? "…" : os}</small></div>`;
+    const s = G.scores[i], got = o.filter(p => p.scores[i] != null), best = Math.max(s, ...got.map(p => p.scores[i]));
+    const pending = o.some(p => p.scores[i] == null && !p.left), r = document.createElement("div");
+    r.className = "row " + (pending ? "" : s === best ? "win" : "lose");
+    const theirs = got.map(p => `${esc(p.nick)} ${p.scores[i]}`).join(" · ");
+    r.innerHTML = `<span>${pending ? "⏳" : s === best ? "🥇" : "❌"}</span><div>${P[d.a].name} → ${P[d.b].name}<div class="rt">${fmt(G.guesses[i])} you · ${fmt(d.mins)} actual${theirs ? "<br>" + theirs : ""}</div></div><div class="sc">${s}<small class="vs">×${WEIGHTS[i]}</small></div>`;
     rows.appendChild(r);
   });
-  const t = duelTally(), ot = weightedTotal(o.scores.map(x => x || 0));
-  $("duelSummary").innerHTML = !fin ? `<div class="big">⏳ Waiting for ${esc(o.nick)}${o.left ? " (they left)" : ""}…</div><div class="sub">You ${total} · ${esc(o.nick)} ${ot} so far</div>`
-    : `<div class="big">${t.me > t.them ? `🏆 You won ${t.me}–${t.them}!` : t.me < t.them ? `😬 ${esc(o.nick)} won ${t.them}–${t.me}` : `🤝 It's a draw, ${t.me}–${t.them}`}</div><div class="sub">You ${total} · ${esc(o.nick)} ${ot}</div>`;
+  const st = standings(), meIdx = st.findIndex(x => x.me);
+  const head = !fin ? `⏳ Waiting for ${o.filter(p => !p.left && p.scores.filter(x => x != null).length < ROUNDS).map(p => esc(p.nick)).join(", ")}…`
+    : meIdx === 0 ? (st[1] && st[1].total === st[0].total ? "🤝 Joint winner!" : "🏆 You won!") : `${MEDALS[meIdx]} You came ${["1st", "2nd", "3rd", "4th"][meIdx]}`;
+  $("duelSummary").innerHTML = `<div class="big">${head}</div><div class="sub">${st.map((x, i) => `${fin ? MEDALS[i] + " " : ""}${esc(x.nick)} ${x.total}${x.left ? " (left)" : !x.done ? " …" : ""}`).join("<br>")}</div>`;
   $("duelSummary").classList.remove("hidden");
   $("shareBox").textContent = shareText(); $("waBtn").href = "https://wa.me/?text=" + encodeURIComponent(shareText());
-  if (fin && !DUEL.celebrated && t.me > t.them){ DUEL.celebrated = true; confetti(80); }
+  if (fin && !DUEL.celebrated && meIdx === 0){ DUEL.celebrated = true; confetti(80); }
 }
 function showRematchOffer(){
   if (!DUEL || !DUEL.rematch) return;
-  $("resDuel").firstChild.textContent = `⚔️ ${DUEL.opp.nick} wants a rematch! Join`;
-  if ($("resultsPanel").classList.contains("hidden")) toast(`${DUEL.opp.nick} wants a rematch!`);
+  $("resDuel").firstChild.textContent = `⚔️ ${DUEL.rematch.hostNick} wants a rematch! Join`;
+  if ($("resultsPanel").classList.contains("hidden")) toast(`${DUEL.rematch.hostNick} wants a rematch!`);
 }
 async function duelRematch(){
   if (DUEL && DUEL.rematch){ const j = DUEL.rematch; leaveDuel(); openDuelModal(j); return; }
-  if (DUEL && DUEL.opp.key && !DUEL.opp.left){
+  if (DUEL && others().some(p => !p.left)){
     if (duelsLeft() <= 0) return toast("No live games left today");
     const code = genCode(), seed = (Math.random() * 2 ** 31) >>> 0;
     duelSend({ t: "rematch", code, seed });
     const nick = store.nick; leaveDuel();
     store.duels.n++; save(store);
-    DUEL = { code, seed, host: true, hostNick: nick, key: Math.random().toString(36).slice(2, 10), opp: { nick: "", scores: [], guesses: [], round: 0, key: null, left: false }, started: false };
-    $("duelNick").value = nick; $("duelForm").classList.add("hidden"); $("duelLobby").classList.remove("hidden");
-    $("duelTitle").textContent = "⚔️ Rematch!"; $("duelText").textContent = "Waiting for your friend to join the rematch…";
-    $("duelModal").classList.remove("hidden"); renderLobby();
-    try { await connectDuel(); } catch(e){ toast("Couldn't connect"); }
+    DUEL = newDuel({ code, seed, host: true, hostNick: nick });
+    $("duelTitle").textContent = "⚔️ Rematch!";
+    await enterLobby("Waiting for everyone to join the rematch, then tap Start.", false);
     return;
   }
   leaveDuel(); openDuelModal(null);
@@ -1060,7 +1100,7 @@ function startRound(){
   $("gRound").textContent = `Round ${G.round + 1} of ${ROUNDS}`;
   $("gMult").textContent = `×${WEIGHTS[G.round]}`;
   $("gPractice").classList.toggle("hidden", G.mode === "daily");
-  $("gPractice").textContent = G.mode === "duel" ? `⚔️ vs ${DUEL && DUEL.opp.nick || "friend"}` : "Practice";
+  $("gPractice").textContent = G.mode === "duel" ? `⚔️ Live · ${others().length + 1} players` : "Practice";
   updateOppPill();
   $("gHard").classList.toggle("hidden", !G.hard);
   $("mapHardBtn").classList.remove("hidden"); $("mapHardBtn").setAttribute("aria-pressed", G.hard ? "true" : "false");
@@ -1126,9 +1166,8 @@ function rankFor(t){ return t >= 950 ? "Legend of the open road 🏆" : t >= 850
 function shareText(){
   const total = weightedTotal(G.scores);
   if (G.mode === "duel" && DUEL){
-    const o = DUEL.opp, t = duelTally(), ot = weightedTotal(o.scores.map(x => x || 0)), url = SHARE_URL || location.origin + location.pathname;
-    const res = !oppFinished() ? `I scored ${total} vs ${o.nick}` : t.me > t.them ? `I beat ${o.nick} ${t.me}–${t.them}` : t.me < t.them ? `${o.nick} beat me ${t.them}–${t.me}` : `${o.nick} and I drew ${t.me}–${t.them}`;
-    return `⚔️ Live Grand Spin duel\n${res} (${total} vs ${ot})\n${G.scores.map((s, i) => o.scores[i] == null ? "⬛" : s > o.scores[i] ? "🟩" : s < o.scores[i] ? "🟥" : "⬜").join("")}\nPlay a friend live: ${url}`;
+    const st = standings(), fin = allFinished(), url = SHARE_URL || location.origin + location.pathname;
+    return `⚔️ Live Grand Spin · ${st.length} players${fin ? "" : " (still playing)"}\n${st.map((x, i) => `${fin ? MEDALS[i] : "•"} ${x.nick.replace(" (you)", "")} ${x.total}`).join("\n")}\nPlay your mates live: ${url}`;
   }
   const sq = G.scores.map(s => BAND_EMOJI[band(s)]).join("");
   const url = SHARE_URL || (/^https?:/.test(location.protocol) ? location.origin + location.pathname : "");
@@ -1151,7 +1190,7 @@ function showResults(){
   $("mapHint").classList.add("hidden");
   const total = weightedTotal(G.scores);
   const isDuel = G.mode === "duel";
-  $("resEyebrow").textContent = G.mode === "daily" ? `Daily spin #${G.num} · complete` : isDuel ? `Live game vs ${DUEL ? DUEL.opp.nick : "friend"}` : "Practice round · complete";
+  $("resEyebrow").textContent = G.mode === "daily" ? `Daily spin #${G.num} · complete` : isDuel ? `Live game · ${DUEL ? others().length + 1 : 2} players` : "Practice round · complete";
   $("resRank").textContent = rankFor(total);
   const rows = $("resRows"); rows.innerHTML = "";
   G.pairs.forEach((d, i) => {
@@ -1164,7 +1203,7 @@ function showResults(){
   $("duelSummary").classList.add("hidden");
   if (isDuel) renderDuelResults();
   $("resDuel").classList.toggle("hidden", !(G.mode === "daily" || isDuel));
-  $("resDuel").firstChild.textContent = isDuel ? (DUEL && DUEL.rematch ? `⚔️ ${DUEL.opp.nick} wants a rematch! Join` : "⚔️ Rematch") : "⚔️ Play a friend live";
+  $("resDuel").firstChild.textContent = isDuel ? (DUEL && DUEL.rematch ? `⚔️ ${DUEL.rematch.hostNick} wants a rematch! Join` : "⚔️ Rematch") : "⚔️ Play friends live";
   const dd = store.days && store.days[todayInfo().num];
   $("duelDaily").classList.toggle("hidden", !(isDuel && !(dd && dd.g && dd.g.length >= ROUNDS)));
   $("oppPill").classList.toggle("hidden", !isDuel);
@@ -1464,6 +1503,7 @@ function init(){
     $("introDuel").onclick = () => openDuelModal(null);
     $("resDuel").onclick = () => (G && G.mode === "duel") ? duelRematch() : openDuelModal(null);
     $("duelForm").addEventListener("submit", submitDuelForm);
+    $("duelStart").onclick = hostStart;
     $("duelDaily").onclick = () => { leaveDuel(); playDaily(); };
     $("duelCopy").onclick = async () => { let ok = false; try { await navigator.clipboard.writeText(duelLink()); ok = true; } catch(e){} toast(ok ? "Invite link copied, send it to your friend" : duelLink()); };
     $("duelClose").onclick = () => { if (DUEL && !DUEL.started) leaveDuel(); $("duelModal").classList.add("hidden"); };
