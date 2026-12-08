@@ -1323,11 +1323,20 @@ function setTab(which){
   $("tabStart").setAttribute("aria-selected", start); $("tabJoin").setAttribute("aria-selected", !start);
   $("startForm").classList.toggle("hidden", !start); $("joinForm").classList.toggle("hidden", start);
 }
+async function refreshLeagueNames(){
+  const L = myLeagues(); if (!LEAGUES_ON || !L.length) return;
+  try {
+    const rows = await api(`leagues?code=in.(${L.map(l => encodeURIComponent(l.code)).join(",")})&select=code,name,hard`);
+    let changed = false;
+    (rows || []).forEach(r => { const l = L.find(x => x.code === r.code); if (l && (l.name !== r.name || !!l.hard !== !!r.hard)){ l.name = r.name; l.hard = !!r.hard; changed = true; } });
+    if (changed){ save(store); if (!$("leagueModal").classList.contains("hidden") && !$("lgHome").classList.contains("hidden")) renderMyLeagues(); }
+  } catch(e){}
+}
 function openLeagues(joinCode){
   document.querySelectorAll(".nickIn").forEach(i => i.value = store.nick || "");
   $("lgView").classList.add("hidden"); $("lgHome").classList.remove("hidden");
   if (joinCode){ setTab("join"); $("lgCode").value = joinCode; } else setTab(myLeagues().length ? "join" : "start");
-  renderMyLeagues();
+  renderMyLeagues(); refreshLeagueNames();
   $("leagueModal").classList.remove("hidden");
 }
 function renderMyLeagues(){
@@ -1375,7 +1384,11 @@ function openLeague(code){
   $("lgViewName").textContent = isAll ? "All-Ireland leaderboard" : (l ? l.name : "League");
   const hardMeta = () => `League code <span class="lgcode">${esc(code)}</span>` + (l && l.hard ? `<br>🔥 <b>Hard mode only</b>: normal-mode games don't count here.` : "");
   $("lgViewMeta").innerHTML = isAll ? "Everyone who has finished the daily spin" : hardMeta();
-  if (!isAll && l){ api(`leagues?code=eq.${encodeURIComponent(code)}&select=hard`).then(r => { if (r && r[0] && !!r[0].hard !== !!l.hard){ l.hard = !!r[0].hard; save(store); if (LV.code === code){ $("lgViewMeta").innerHTML = hardMeta(); loadBoard(); } } }).catch(() => {}); }
+  if (!isAll && l){ api(`leagues?code=eq.${encodeURIComponent(code)}&select=hard,name`).then(r => {
+    if (!r || !r[0]) return;
+    if (r[0].name && r[0].name !== l.name){ l.name = r[0].name; save(store); if (LV.code === code) $("lgViewName").textContent = l.name; }
+    if (!!r[0].hard !== !!l.hard){ l.hard = !!r[0].hard; save(store); if (LV.code === code){ $("lgViewMeta").innerHTML = hardMeta(); loadBoard(); } }
+  }).catch(() => {}); }
   $("lgInvite").classList.toggle("hidden", isAll); $("lgLeave").classList.toggle("hidden", isAll); $("lgWa").classList.toggle("hidden", isAll || !l);
   if (!isAll && l) $("lgWa").href = "https://wa.me/?text=" + encodeURIComponent(inviteText(l));
   $("tabWeek").parentElement.classList.toggle("hidden", isAll);
@@ -1443,6 +1456,7 @@ function leaveLeague(){
 }
 function initLeagues(){
   if (!LEAGUES_ON) return;
+  refreshLeagueNames();
   ["leagueBtn", "introLeagues"].forEach(id => $(id).classList.remove("hidden"));
   $("leagueBtn").onclick = () => openLeagues(); $("introLeagues").onclick = () => openLeagues(); $("resLeagues").onclick = () => openLeagues();
   $("resLgStart").onclick = () => { openLeagues(); setTab("start"); setTimeout(() => { try { $("lgName").focus(); } catch(e){} }, 150); };
