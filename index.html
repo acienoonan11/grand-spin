@@ -838,7 +838,8 @@ function duelsLeft(){ const k = todayInfo().key; store.duels = store.duels && st
 function duelLink(){ const base = SHARE_URL || location.origin + location.pathname; return `${base}?duel=${DUEL.code}-${DUEL.seed.toString(36)}&h=${encodeURIComponent(DUEL.hostNick || "")}`; }
 function duelGame(){ return { mode: "duel", hard: !!store.hard, num: 0, seed: DUEL.seed, pairs: choosePairs(mulberry32(DUEL.seed)), guesses: [], scores: [], round: 0 }; }
 function duelSend(msg){ try { DUEL && DUEL.ch && DUEL.ch.send({ type: "broadcast", event: "d", payload: Object.assign({ from: DUEL.key }, msg) }); } catch(e){} }
-function leaveDuel(){ if (!DUEL) return; try { duelSend({ t: "bye" }); DUEL.ch && SB && SB.removeChannel(DUEL.ch); } catch(e){} DUEL = null; $("oppPill").classList.add("hidden"); }
+function saveLobby(){ try { if (DUEL && !DUEL.started) sessionStorage.setItem("gs-duel", JSON.stringify({ code: DUEL.code, seed: DUEL.seed, host: DUEL.host, hostNick: DUEL.hostNick, key: DUEL.key, t: Date.now() })); else sessionStorage.removeItem("gs-duel"); } catch(e){} }
+function leaveDuel(){ if (!DUEL) return; try { duelSend({ t: "bye" }); DUEL.ch && SB && SB.removeChannel(DUEL.ch); } catch(e){} DUEL = null; try { sessionStorage.removeItem("gs-duel"); } catch(e){} $("oppPill").classList.add("hidden"); }
 function newDuel(o){ return Object.assign({ key: Math.random().toString(36).slice(2, 10), players: {}, roster: null, started: false }, o); }
 function others(){ return DUEL ? Object.entries(DUEL.players).filter(([k]) => k !== DUEL.key && (!DUEL.roster || DUEL.roster.includes(k))).map(([k, v]) => Object.assign({ key: k }, v)) : []; }
 function othersNames(){ const o = others().map(p => p.nick); return o.length ? o.join(", ") : "friends"; }
@@ -862,7 +863,7 @@ function renderLobby(){
   if (!DUEL) return;
   const o = others().slice(0, DUEL_MAX - 1);
   let html = `<div class="pl"><span>${esc(store.nick || "You")} (you)</span><i>${DUEL.host ? "host" : "ready ✅"}</i></div>`;
-  o.forEach(p => { html += `<div class="pl"><span>${esc(p.nick)}</span><i>${p.left ? "left 😕" : p.host ? "host" : "ready ✅"}</i></div>`; });
+  o.forEach(p => { html += `<div class="pl"><span>${esc(p.nick)}</span><i>${p.left ? (DUEL.started ? "left 😕" : "away…") : p.host ? "host" : "ready ✅"}</i></div>`; });
   if (DUEL.host && o.length < DUEL_MAX - 1) html += `<div class="pl"><span>${o.length ? "Room for " + (DUEL_MAX - 1 - o.length) + " more…" : "Waiting for friends to join…"}</span><i>⏳</i></div>`;
   if (DUEL.countdown) html += `<div class="count">${DUEL.countdown}</div>`;
   $("duelPlayers").innerHTML = html;
@@ -901,6 +902,7 @@ async function connectDuel(){
       DUEL.roster = Array.isArray(m.roster) ? m.roster.slice(0, DUEL_MAX) : null;
       if (DUEL.roster && !DUEL.roster.includes(DUEL.key)){ $("duelText").textContent = "Sorry, this game is full or has already started. Start your own!"; return; }
       beginCountdown();
+    } else if (m.t === "bye" && pl){ pl.left = true; renderLobby(); updateOppPill();
     } else if (m.t === "roster" && pl && pl.host && Array.isArray(m.roster)){ DUEL.roster = m.roster.slice(0, DUEL_MAX); }
     else if (m.t === "lock" && pl && Number.isInteger(m.r) && m.r >= 0 && m.r < ROUNDS){
       pl.scores[m.r] = clamp(+m.s || 0, 0, 100); pl.guesses[m.r] = +m.g || 0;
@@ -924,6 +926,7 @@ async function submitDuelForm(e){
   await enterLobby(join ? "Connecting…" : `Send the link to up to ${DUEL_MAX - 1} friends, then tap Start when everyone's in.`, !!join);
 }
 async function enterLobby(text, isGuest){
+  saveLobby();
   $("duelForm").classList.add("hidden"); $("duelLobby").classList.remove("hidden");
   $("duelText").textContent = text; $("duelModal").classList.remove("hidden");
   renderLobby();
@@ -931,7 +934,7 @@ async function enterLobby(text, isGuest){
   if (isGuest){
     $("duelText").textContent = "You're in! Waiting for the host to start…";
     setTimeout(() => { if (DUEL && !DUEL.started && others().filter(p => !p.left).length >= DUEL_MAX){ $("duelText").textContent = `Sorry, this game is full (${DUEL_MAX} players max). Start your own!`; leaveDuel(); } }, 1500);
-    setTimeout(() => { if (DUEL && !DUEL.started && !others().some(p => p.host && !p.left)) $("duelText").textContent = "The host isn't here any more. Ask them for a new link, or start your own game."; }, 6000);
+    setTimeout(() => { if (DUEL && !DUEL.started && !others().some(p => p.host && !p.left)) $("duelText").textContent = "Waiting for the host to come back… (they might be sending invites). Keep this page open."; }, 6000);
   }
 }
 function hostStart(){
@@ -945,7 +948,7 @@ function hostStart(){
 }
 function beginCountdown(){
   if (!DUEL || DUEL.started) return;
-  DUEL.started = true; let n = 3; DUEL.countdown = n; $("duelText").textContent = "Get ready!"; renderLobby();
+  DUEL.started = true; saveLobby(); let n = 3; DUEL.countdown = n; $("duelText").textContent = "Get ready!"; renderLobby();
   const iv = setInterval(() => {
     n--; if (!DUEL){ clearInterval(iv); return; }
     if (n > 0){ DUEL.countdown = n; renderLobby(); return; }
@@ -1500,14 +1503,26 @@ function init(){
   goHome();
   if (LEAGUES_ON){
     $("introDuel").classList.remove("hidden");
-    $("introDuel").onclick = () => openDuelModal(null);
+    $("introDuel").onclick = () => { if (DUEL && !DUEL.started){ $("duelForm").classList.add("hidden"); $("duelLobby").classList.remove("hidden"); renderLobby(); $("duelModal").classList.remove("hidden"); } else openDuelModal(null); };
     $("resDuel").onclick = () => (G && G.mode === "duel") ? duelRematch() : openDuelModal(null);
     $("duelForm").addEventListener("submit", submitDuelForm);
     $("duelStart").onclick = hostStart;
     $("duelDaily").onclick = () => { leaveDuel(); playDaily(); };
     $("duelCopy").onclick = async () => { let ok = false; try { await navigator.clipboard.writeText(duelLink()); ok = true; } catch(e){} toast(ok ? "Invite link copied, send it to your friend" : duelLink()); };
     $("duelClose").onclick = () => { if (DUEL && !DUEL.started) leaveDuel(); $("duelModal").classList.add("hidden"); };
-    window.addEventListener("pagehide", () => { if (DUEL) duelSend({ t: "bye" }); });
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState !== "visible" || !DUEL || !DUEL.ch) return;
+      try { DUEL.ch.track({ nick: store.nick, host: DUEL.host }); } catch(e){}
+      setTimeout(() => { if (DUEL && DUEL.ch && DUEL.ch.state !== "joined"){ try { SB.removeChannel(DUEL.ch); } catch(e){} connectDuel().catch(() => {}); } }, 1500);
+    });
+    try {
+      const sv = JSON.parse(sessionStorage.getItem("gs-duel") || "null");
+      if (sv && Date.now() - sv.t < 30 * 60e3 && !/[?&]duel=/.test(location.search)){
+        DUEL = newDuel({ code: sv.code, seed: sv.seed, host: sv.host, hostNick: sv.hostNick, key: sv.key });
+        $("duelTitle").textContent = sv.host ? "⚔️ Play friends live" : (sv.hostNick ? `⚔️ ${sv.hostNick}'s game` : "⚔️ Live game");
+        setTimeout(() => enterLobby(sv.host ? `Send the link to up to ${DUEL_MAX - 1} friends, then tap Start when everyone's in.` : "Reconnecting…", !sv.host), 300);
+      }
+    } catch(e){}
     const dm = /[?&]duel=([A-Z2-9]{4})-([0-9a-z]{1,8})/.exec(location.search);
     if (dm){
       const hm = /[?&]h=([^&]*)/.exec(location.search);
