@@ -177,6 +177,15 @@ input[type=range]:focus-visible::-webkit-slider-thumb{outline:3px solid var(--co
 .pct{text-align:center;font-weight:800;font-size:14px;color:#56695f;margin:2px 0 6px}
 .tipbtn{display:block;text-align:center;margin-top:12px;padding:10px 14px;border-radius:14px;font-size:14px;font-weight:800;color:var(--ink);background:#fff3c4;text-decoration:none;box-shadow:inset 0 0 0 2px var(--ink)}
 .tipbtn:hover{background:#ffe98a}
+.chbtn{display:block;width:100%;margin-top:12px;padding:14px 16px;border-radius:18px;background:var(--ink);color:var(--accent);font:inherit;font-size:18px;font-weight:900;text-align:center;cursor:pointer;box-shadow:0 5px 0 #000}
+.chbtn small{display:block;font-size:13px;font-weight:700;color:#f3ead3;opacity:.85;margin-top:2px}
+.chbtn:active{transform:translateY(3px);box-shadow:0 2px 0 #000}
+.chtext{font-weight:700;line-height:1.45;margin:4px 0 12px}
+.h2h{margin:10px 0 4px;padding:12px 14px;border-radius:16px;background:#f4ecd6;box-shadow:inset 0 0 0 3px var(--ink);text-align:center;font-weight:900}
+.h2h .big{font-size:22px}
+.h2h .sub{font-size:14px;font-weight:700;opacity:.8;margin-top:2px}
+.row .vs{font-size:12px;font-weight:800;opacity:.75}
+.row.win .sc{color:#1a8a4f}.row.lose .sc{color:#c2412d}
 .lgcta{display:block;width:100%;text-align:left;margin-top:12px;padding:14px 16px;border-radius:18px;background:var(--accent,#ffc531);color:var(--ink);box-shadow:inset 0 0 0 3px var(--ink),0 5px 0 var(--ink);font:inherit;cursor:pointer}
 .lgcta b{display:block;font-size:17px;font-weight:900}
 .lgcta span{display:block;font-size:13.5px;font-weight:700;opacity:.85;margin-top:2px}
@@ -337,12 +346,15 @@ input[type=range]:focus-visible::-webkit-slider-thumb{outline:3px solid var(--co
       <div class="eyebrow" id="resEyebrow" style="justify-content:center">Daily spin #1 · complete</div>
       <div class="total"><span class="n" id="resTotal">0</span><span class="of">/1000</span></div>
       <div class="rank" id="resRank"></div>
+      <div class="h2h hidden" id="chSummary"></div>
       <div class="streak hidden" id="resStreak"></div>
       <div class="pct hidden" id="resPct"></div>
       <div class="rows" id="resRows"></div>
       <div class="sharebox" id="shareBox"></div>
       <a class="btn wa" id="waBtn" href="#" target="_blank" rel="noopener">Share on WhatsApp</a>
       <button class="btn alt" id="shareBtn">Share result</button>
+      <button class="chbtn hidden" id="resChallenge">⚔️ Challenge a friend<small>5 fresh routes · see who knows Ireland better</small></button>
+      <button class="btn ghostbtn hidden" id="chDaily">Play today's daily spin</button>
       <button class="lgcta hidden" id="resLgStart"><b>🏆 Playing with mates?</b><span>Start a league for your group chat. Free, 10 seconds.</span></button>
       <button class="lgbtn hidden" id="resLeagues"><span>Leagues</span><span>→</span></button>
       <button class="btn ghostbtn hidden" id="resPractice" aria-hidden="true" tabindex="-1">Play practice round</button>
@@ -371,6 +383,18 @@ input[type=range]:focus-visible::-webkit-slider-thumb{outline:3px solid var(--co
   </div>
 </div>
 
+<div class="modal hidden" id="chModal" role="dialog" aria-modal="true" aria-labelledby="chTitle">
+  <div class="panel">
+    <button class="close" data-close aria-label="Close">×</button>
+    <h2 id="chTitle">⚔️ Challenge a friend</h2>
+    <p id="chText" class="chtext"></p>
+    <form id="chForm">
+      <label class="fld"><span>Your nickname</span><input id="chNick" class="nickIn" maxlength="20" placeholder="Pick a nickname" autocomplete="nickname"></label>
+      <button class="btn alt" type="submit" id="chGo">Play 5 routes</button>
+    </form>
+    <div class="foot">Challenges don't count towards the daily leaderboard or your streak.</div>
+  </div>
+</div>
 <div class="modal hidden" id="statsModal" role="dialog" aria-modal="true" aria-labelledby="statsTitle">
   <div class="panel">
     <button class="close" data-close aria-label="Close">×</button>
@@ -782,6 +806,59 @@ function practiceGame(){
   const pairs = choosePairs(mulberry32((Math.random() * 2 ** 32) >>> 0));
   return { mode: "practice", hard: !!store.hard, num: 0, pairs, guesses: [], scores: [], round: 0 };
 }
+/* ---------------- 1v1 challenges ---------------- */
+const CH_PER_DAY = 3;
+function b64u(str){ return btoa(unescape(encodeURIComponent(str))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); }
+function unb64u(s){ s = s.replace(/-/g, "+").replace(/_/g, "/"); while (s.length % 4) s += "="; return decodeURIComponent(escape(atob(s))); }
+function encodeChallenge(g){ return b64u(JSON.stringify({ v: 1, s: g.seed, n: store.nick || "A friend", sc: g.scores, gs: g.guesses, h: g.hard ? 1 : 0 })); }
+function decodeChallenge(code){
+  try {
+    const o = JSON.parse(unb64u(code));
+    if (!o || o.v !== 1 || !Number.isInteger(o.s) || !Array.isArray(o.sc) || o.sc.length !== ROUNDS || !o.sc.every(x => Number.isInteger(x) && x >= 0 && x <= 100)) return null;
+    return { seed: o.s >>> 0, nick: String(o.n || "A friend").slice(0, 20), scores: o.sc, guesses: Array.isArray(o.gs) ? o.gs.slice(0, ROUNDS).map(Number) : [], hard: !!o.h };
+  } catch(e){ return null; }
+}
+function challengeGame(seed, opp){
+  return { mode: "challenge", hard: !!store.hard, num: 0, seed, pairs: choosePairs(mulberry32(seed)), guesses: [], scores: [], round: 0, opp: opp || null };
+}
+function challengesLeft(){ const k = todayInfo().key; store.chMade = store.chMade && store.chMade.day === k ? store.chMade : { day: k, n: 0 }; return CH_PER_DAY - store.chMade.n; }
+let CH_PENDING = null; // a received challenge waiting to be accepted
+function openChallengeModal(incoming){
+  CH_PENDING = incoming || null;
+  $("chNick").value = store.nick || "";
+  if (incoming){
+    const tot = weightedTotal(incoming.scores);
+    $("chTitle").textContent = `⚔️ ${incoming.nick} challenged you!`;
+    $("chText").textContent = `Same 5 routes, ${ROUND_SECS} seconds each. ${incoming.nick} scored ${tot}/1000. Can you beat them?`;
+    $("chGo").textContent = "Accept the challenge";
+  } else {
+    const left = challengesLeft();
+    $("chTitle").textContent = "⚔️ Challenge a friend";
+    $("chText").textContent = left > 0 ? `Play 5 fresh routes, then send them to a friend. They play the same routes and you see who wins, round by round. (${left} challenge${left === 1 ? "" : "s"} left today)` : "You've used today's 3 challenges. Come back tomorrow!";
+    $("chGo").textContent = "Play 5 routes";
+    $("chGo").disabled = left <= 0;
+  }
+  if (incoming) $("chGo").disabled = false;
+  $("chModal").classList.remove("hidden");
+}
+function startChallenge(e){
+  e.preventDefault();
+  const nick = cleanNick($("chNick").value);
+  if (!nick) return toast("Pick a nickname first");
+  store.nick = nick;
+  if (CH_PENDING){ G = challengeGame(CH_PENDING.seed, CH_PENDING); }
+  else {
+    if (challengesLeft() <= 0) return toast("No challenges left today");
+    store.chMade.n++;
+    G = challengeGame((Math.random() * 2 ** 32) >>> 0, null);
+  }
+  save(store);
+  CH_PENDING = null;
+  $("chModal").classList.add("hidden");
+  startRound();
+}
+function challengeLink(){ const base = SHARE_URL || location.origin + location.pathname; return `${base}?c=${encodeChallenge(G)}`; }
+function h2hTally(){ let me = 0, them = 0; G.scores.forEach((s, i) => { const o = G.opp.scores[i]; if (s > o) me++; else if (o > s) them++; }); return { me, them }; }
 function persistDaily(){
   if (G.mode !== "daily") return;
   store.days = store.days || {};
@@ -829,17 +906,18 @@ function setSlider(v){
   $("gTime").innerHTML = fmtBig(v);
 }
 let TIMER = null;
-function timerOn(){ return G && G.mode === "daily" && G.num >= TIMER_FROM; }
+function timerOn(){ return G && ((G.mode === "daily" && G.num >= TIMER_FROM) || G.mode === "challenge"); }
 function stopTimer(){ if (TIMER){ clearInterval(TIMER); TIMER = null; } }
 function startTimer(){
   stopTimer();
   const on = timerOn();
   $("gTrow").classList.toggle("hidden", !on);
   if (!on) return;
-  // the clock is stored per round so reloading the page doesn't reset it
-  store.days = store.days || {};
-  const d = store.days[G.num] = store.days[G.num] || { g: [], s: [] };
-  if (!(d.rr === G.round && d.rt)){ d.rr = G.round; d.rt = Date.now() + 900; save(store); }
+  // the clock is stored per round so reloading the page doesn't reset it (challenges keep it in memory)
+  let d;
+  if (G.mode === "challenge"){ d = G; }
+  else { store.days = store.days || {}; d = store.days[G.num] = store.days[G.num] || { g: [], s: [] }; }
+  if (!(d.rr === G.round && d.rt)){ d.rr = G.round; d.rt = Date.now() + 900; if (G.mode !== "challenge") save(store); }
   const t0 = d.rt, total = ROUND_SECS * 1000;
   const tick = () => {
     const left = Math.max(0, Math.min(total, total - (Date.now() - t0)));
@@ -854,7 +932,8 @@ function startRound(){
   const d = G.pairs[G.round], A = P[d.a], B = P[d.b];
   $("gRound").textContent = `Round ${G.round + 1} of ${ROUNDS}`;
   $("gMult").textContent = `×${WEIGHTS[G.round]}`;
-  $("gPractice").classList.toggle("hidden", G.mode !== "practice");
+  $("gPractice").classList.toggle("hidden", G.mode === "daily");
+  $("gPractice").textContent = G.mode === "challenge" ? (G.opp ? `⚔️ vs ${G.opp.nick}` : "⚔️ Challenge") : "Practice";
   $("gHard").classList.toggle("hidden", !G.hard);
   $("mapHardBtn").classList.remove("hidden"); $("mapHardBtn").setAttribute("aria-pressed", G.hard ? "true" : "false");
   $("gFrom").textContent = A.name; $("gTo").textContent = B.name;
@@ -897,6 +976,7 @@ function showReveal(d, guess, s){
   if (s < 75 && diff < 0) fun = "Bit optimistic there — it's further than it looks. " + fun;
   else if (s < 75 && diff > 0) fun = "It's not that far, sure! " + fun;
   if (G._timeout){ fun = "⏱ Time's up! We locked in where your slider was. " + fun; G._timeout = false; }
+  if (G.mode === "challenge" && G.opp){ const o = G.opp.scores[G.round]; fun = (s > o ? `✅ You win this round: ${s} vs ${o}. ` : s < o ? `❌ ${G.opp.nick} wins this round: ${o} vs ${s}. ` : `🤝 Level: ${s} each. `) + fun; }
   $("rFun").textContent = fun;
   $("rMeter").style.width = "0"; $("rMeter").style.background = BAND_COLOR[b];
   $("rScore").style.color = BAND_COLOR[b];
@@ -915,6 +995,13 @@ function next(){
 function rankFor(t){ return t >= 950 ? "Legend of the open road 🏆" : t >= 850 ? "Human sat-nav 🧭" : t >= 700 ? "Seasoned road-tripper 🚗" : t >= 500 ? "Knows the way to the shop 🛒" : t >= 300 ? "Learner driver 🔰" : "Lost in a boreen 🐑"; }
 function shareText(){
   const total = weightedTotal(G.scores);
+  if (G.mode === "challenge"){
+    const link = challengeLink();
+    if (!G.opp) return `⚔️ ${store.nick || "I"} challenged you on Grand Spin!\nI scored ${total}/1000 on 5 routes. Can you beat me?\n${link}`;
+    const t = h2hTally(), ot = weightedTotal(G.opp.scores);
+    const res = t.me > t.them ? `I beat ${G.opp.nick} ${t.me}–${t.them}` : t.me < t.them ? `${G.opp.nick} beat me ${t.them}–${t.me}` : `${G.opp.nick} and I drew ${t.me}–${t.them}`;
+    return `⚔️ Grand Spin challenge\n${res} (${total} vs ${ot})\n${G.scores.map((s, i) => s > G.opp.scores[i] ? "🟩" : s < G.opp.scores[i] ? "🟥" : "⬜").join("")}\nRematch? Play here: ${SHARE_URL || location.origin + location.pathname}`;
+  }
   const sq = G.scores.map(s => BAND_EMOJI[band(s)]).join("");
   const url = SHARE_URL || (/^https?:/.test(location.protocol) ? location.origin + location.pathname : "");
   const head = (G.mode === "daily" ? `Grand Spin #${G.num} 🚗` : "Grand Spin (practice) 🚗") + (G.hard && G.hardAll !== false ? " 🔥Hard" : "");
@@ -935,16 +1022,33 @@ function showResults(){
   rescale();
   $("mapHint").classList.add("hidden");
   const total = weightedTotal(G.scores);
-  $("resEyebrow").textContent = G.mode === "daily" ? `Daily spin #${G.num} · complete` : "Practice round · complete";
+  const isCh = G.mode === "challenge";
+  $("resEyebrow").textContent = G.mode === "daily" ? `Daily spin #${G.num} · complete` : isCh ? (G.opp ? `Challenge vs ${G.opp.nick}` : "Your challenge · ready to send") : "Practice round · complete";
   $("resRank").textContent = rankFor(total);
   const rows = $("resRows"); rows.innerHTML = "";
   G.pairs.forEach((d, i) => {
     const r = document.createElement("div"); r.className = "row";
+    if (isCh && G.opp){
+      const o = G.opp.scores[i], s = G.scores[i];
+      r.className = "row " + (s > o ? "win" : s < o ? "lose" : "");
+      r.innerHTML = `<span>${s > o ? "✅" : s < o ? "❌" : "🤝"}</span><div>${P[d.a].name} → ${P[d.b].name}<div class="rt">${fmt(G.guesses[i])} you · ${G.opp.guesses[i] ? fmt(G.opp.guesses[i]) + " " + esc(G.opp.nick) + " · " : ""}${fmt(d.mins)} actual</div></div><div class="sc">${s}<small class="vs">vs ${o}</small></div>`;
+    } else
     r.innerHTML = `<span>${BAND_EMOJI[band(G.scores[i])]}</span><div>${P[d.a].name} → ${P[d.b].name}<div class="rt">${fmt(G.guesses[i])} guessed · ${fmt(d.mins)} actual</div></div><div class="sc">${G.scores[i] * WEIGHTS[i]}<small>${G.scores[i]} ×${WEIGHTS[i]}</small></div>`;
     rows.appendChild(r);
   });
   $("shareBox").textContent = shareText();
   $("waBtn").href = "https://wa.me/?text=" + encodeURIComponent(shareText());
+  $("waBtn").textContent = isCh ? (G.opp ? `Send result to ${G.opp.nick} on WhatsApp` : "Send challenge on WhatsApp") : "Share on WhatsApp";
+  $("shareBtn").textContent = isCh && !G.opp ? "Share challenge link" : "Share result";
+  if (isCh && G.opp){
+    const t = h2hTally(), ot = weightedTotal(G.opp.scores);
+    $("chSummary").innerHTML = `<div class="big">${t.me > t.them ? `🏆 You won ${t.me}–${t.them}!` : t.me < t.them ? `😬 ${esc(G.opp.nick)} won ${t.them}–${t.me}` : `🤝 It's a draw, ${t.me}–${t.them}`}</div><div class="sub">You ${total} · ${esc(G.opp.nick)} ${ot}</div>`;
+  }
+  $("chSummary").classList.toggle("hidden", !(isCh && G.opp));
+  $("resChallenge").classList.toggle("hidden", !(G.mode === "daily" || (isCh && G.opp)));
+  $("resChallenge").firstChild.textContent = isCh && G.opp ? `⚔️ Challenge ${G.opp.nick} back` : "⚔️ Challenge a friend";
+  const dd = store.days && store.days[todayInfo().num];
+  $("chDaily").classList.toggle("hidden", !(isCh && !(dd && dd.g && dd.g.length >= ROUNDS)));
   const sk = G.mode === "daily" ? currentStreak() : 0;
   $("resStreak").textContent = streakText(sk); $("resStreak").classList.toggle("hidden", !sk);
   $("resPct").classList.add("hidden");
@@ -1235,6 +1339,15 @@ function init(){
   if (!store.seenHelp){ store.seenHelp = 1; save(store); }
   initLeagues();
   goHome();
+  $("resChallenge").onclick = () => openChallengeModal();
+  $("chForm").addEventListener("submit", startChallenge);
+  $("chDaily").onclick = playDaily;
+  const cm = /[?&]c=([A-Za-z0-9_-]{10,600})/.exec(location.search);
+  if (cm){
+    const ch = decodeChallenge(cm[1]);
+    try { history.replaceState(null, "", location.pathname); } catch(e){}
+    if (ch) setTimeout(() => openChallengeModal(ch), 300); else toast("That challenge link didn't work");
+  }
 }
 init();
 </script>
