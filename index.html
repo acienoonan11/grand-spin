@@ -840,7 +840,10 @@ function duelGame(){ return { mode: "duel", hard: !!store.hard, num: 0, seed: DU
 function duelSend(msg){ try { DUEL && DUEL.ch && DUEL.ch.send({ type: "broadcast", event: "d", payload: Object.assign({ from: DUEL.key }, msg) }); } catch(e){} }
 function saveLobby(){ try { if (DUEL && !DUEL.started) sessionStorage.setItem("gs-duel", JSON.stringify({ code: DUEL.code, seed: DUEL.seed, host: DUEL.host, hostNick: DUEL.hostNick, key: DUEL.key, t: Date.now() })); else sessionStorage.removeItem("gs-duel"); } catch(e){} }
 function leaveDuel(){ if (!DUEL) return; try { duelSend({ t: "bye" }); DUEL.ch && SB && SB.removeChannel(DUEL.ch); } catch(e){} DUEL = null; try { sessionStorage.removeItem("gs-duel"); } catch(e){} $("oppPill").classList.add("hidden"); }
-function newDuel(o){ return Object.assign({ key: Math.random().toString(36).slice(2, 10), players: {}, roster: null, started: false }, o); }
+function duelKey(){ if (window.__GS_DK) return window.__GS_DK; let k = null; try { k = localStorage.getItem("gs-dk"); if (!k){ k = Math.random().toString(36).slice(2, 10); localStorage.setItem("gs-dk", k); } } catch(e){ k = Math.random().toString(36).slice(2, 10); } return k; }
+function newDuel(o){ return Object.assign({ key: duelKey(), players: {}, roster: null, started: false }, o); }
+// presence carries the full state (start signal + scores), so anyone who blips or reconnects catches up automatically
+function trackMe(){ if (!DUEL || !DUEL.ch) return; try { DUEL.ch.track({ nick: store.nick, host: DUEL.host, started: !!(DUEL.host && DUEL.started), roster: DUEL.host && DUEL.started ? DUEL.roster : null, sc: (G && G.mode === "duel") ? G.scores : [], gs: (G && G.mode === "duel") ? G.guesses : [] }); } catch(e){} }
 function others(){ return DUEL ? Object.entries(DUEL.players).filter(([k]) => k !== DUEL.key && (!DUEL.roster || DUEL.roster.includes(k))).map(([k, v]) => Object.assign({ key: k }, v)) : []; }
 function othersNames(){ const o = others().map(p => p.nick); return o.length ? o.join(", ") : "friends"; }
 function openDuelModal(join){
@@ -889,16 +892,24 @@ async function connectDuel(){
         if (DUEL.host && !DUEL.started && Object.keys(DUEL.players).filter(x => x !== DUEL.key).length >= DUEL_MAX - 1) return; // host keeps the lobby to 4
         DUEL.players[k] = { nick: String(meta.nick || "Friend").slice(0, 20), scores: [], guesses: [], left: false, host: !!meta.host };
       } else if (DUEL.players[k].left){ DUEL.players[k].left = false; }
+      const pl = DUEL.players[k];
+      if (Array.isArray(meta.sc)) meta.sc.slice(0, ROUNDS).forEach((v, r) => { if (pl.scores[r] == null && Number.isFinite(+v)){ pl.scores[r] = clamp(+v, 0, 100); pl.guesses[r] = +((meta.gs || [])[r]) || 0; onOppProgress(r); } });
+      // guest: the host's presence says the game has started -> join in, even if we missed the start message
+      if (!DUEL.host && !DUEL.started && meta.host && meta.started && Array.isArray(meta.roster)){
+        DUEL.roster = meta.roster.slice(0, DUEL_MAX);
+        if (DUEL.roster.includes(DUEL.key)) beginCountdown(); else $("duelText").textContent = "Sorry, this game is full or has already started. Start your own!";
+      }
     });
     Object.entries(DUEL.players).forEach(([k, p]) => { if (k !== DUEL.key && !keys.includes(k) && !p.left){ p.left = true; if (DUEL.started) toast(`${p.nick} left the game`); } });
-    if (DUEL.host && DUEL.started) duelSend({ t: "roster", roster: DUEL.roster });
+    if (DUEL.host && DUEL.started) duelSend({ t: "start", roster: DUEL.roster });
     renderLobby(); updateOppPill();
   });
   ch.on("broadcast", { event: "d" }, ({ payload: m }) => {
     if (!DUEL || !m || !m.from) return;
     const pl = DUEL.players[m.from];
     if (m.t === "start"){
-      if (DUEL.started || !pl || !pl.host) return;
+      if (DUEL.started || DUEL.host) return;
+      if (pl && !pl.host) return;
       DUEL.roster = Array.isArray(m.roster) ? m.roster.slice(0, DUEL_MAX) : null;
       if (DUEL.roster && !DUEL.roster.includes(DUEL.key)){ $("duelText").textContent = "Sorry, this game is full or has already started. Start your own!"; return; }
       beginCountdown();
@@ -912,7 +923,7 @@ async function connectDuel(){
     }
   });
   await new Promise((res, rej) => { const tm = setTimeout(() => rej(new Error("timeout")), 10000); ch.subscribe(st => { if (st === "SUBSCRIBED"){ clearTimeout(tm); res(); } }); });
-  await ch.track({ nick: store.nick, host: DUEL.host });
+  trackMe();
 }
 async function submitDuelForm(e){
   e.preventDefault();
@@ -944,7 +955,9 @@ function hostStart(){
   DUEL.roster = [DUEL.key].concat(o.map(p => p.key));
   Object.keys(DUEL.players).forEach(k => { if (!DUEL.roster.includes(k)) delete DUEL.players[k]; });
   duelSend({ t: "start", roster: DUEL.roster });
-  beginCountdown();
+  beginCountdown(); trackMe();
+  // repeat the start signal a few times in case someone's connection blipped
+  [1500, 4000, 8000].forEach(ms => setTimeout(() => { if (DUEL && DUEL.host) duelSend({ t: "start", roster: DUEL.roster }); }, ms));
 }
 function beginCountdown(){
   if (!DUEL || DUEL.started) return;
@@ -1125,7 +1138,7 @@ async function lockIn(){
   const s = scoreFor(guess, d.mins);
   G.guesses.push(guess); G.scores.push(s);
   persistDaily();
-  if (G.mode === "duel"){ duelSend({ t: "lock", r: G.scores.length - 1, s, g: guess }); updateOppPill(); }
+  if (G.mode === "duel"){ duelSend({ t: "lock", r: G.scores.length - 1, s, g: guess }); trackMe(); updateOppPill(); }
   if (G.hard) await showPair(d, true);
   await driveRoute(d, guess);
   showReveal(d, guess, s);
@@ -1526,7 +1539,7 @@ function init(){
     $("duelClose").onclick = () => { if (DUEL && !DUEL.started) leaveDuel(); $("duelModal").classList.add("hidden"); };
     document.addEventListener("visibilitychange", () => {
       if (document.visibilityState !== "visible" || !DUEL || !DUEL.ch) return;
-      try { DUEL.ch.track({ nick: store.nick, host: DUEL.host }); } catch(e){}
+      trackMe();
       setTimeout(() => { if (DUEL && DUEL.ch && DUEL.ch.state !== "joined"){ try { SB.removeChannel(DUEL.ch); } catch(e){} connectDuel().catch(() => {}); } }, 1500);
     });
     try {
