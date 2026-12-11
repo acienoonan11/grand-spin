@@ -616,6 +616,14 @@ const LANDMARKS = [
     LM_SHADOW + `<path d="M-13 5 L-1 -15 L13 5 Z" fill="#a39a86"/><path d="M-1 -15 L13 5 L3 5 Z" fill="#82796a"/>
      <path d="M-6 3 L-2 -2 L-5 -5 L-1 -10" fill="none" stroke="#e9e0c9" stroke-width=".9" stroke-dasharray="1.6 1.2"/>
      <rect x="-2.6" y="-18.2" width="3.4" height="2.6" fill="#fffaf0"/><path d="M-3 -18.2 L-0.9 -20 L1.2 -18.2 Z" fill="#8a5a3c"/>` },
+  { name: "Sam Maguire", x: 104, y: 168, below: true, sc: 0.85, sy: 17, svg:
+    LM_SHADOW + `<path d="M-5 5 L5 5 L4 2.6 L-4 2.6 Z" fill="#8a6d2f"/><path d="M-3.4 2.6 L3.4 2.6 L2 -1 L-2 -1 Z" fill="#b8bcc2"/><path d="M0 2.6 L3.4 2.6 L2 -1 L0 -1 Z" fill="#8e949b"/>
+     <path d="M-1.2 -1 L1.2 -1 L1 -4 L-1 -4 Z" fill="#c9a24a"/>
+     <path d="M-9 -16 Q-9 -4 0 -4 Q9 -4 9 -16 Z" fill="#d3d6da"/><path d="M0 -4 Q9 -4 9 -16 L2 -16 Q3 -6 0 -4 Z" fill="#9ea4ab"/>
+     <path d="M-9.4 -17.6 H9.4 V-15.4 H-9.4 Z" fill="#d8b04a"/><path d="M-6.5 -11 H6.5" stroke="#c9a24a" stroke-width="1.4"/>
+     <path d="M-9 -14 Q-14.5 -14 -13.5 -9 Q-12.5 -5.5 -6.5 -7.5" fill="none" stroke="#b8bcc2" stroke-width="1.6" stroke-linecap="round"/>
+     <path d="M9 -14 Q14.5 -14 13.5 -9 Q12.5 -5.5 6.5 -7.5" fill="none" stroke="#8e949b" stroke-width="1.6" stroke-linecap="round"/>
+     <path d="M-6 -14.5 Q-5 -9 -2 -7" fill="none" stroke="#fff" stroke-width=".9" opacity=".7" stroke-linecap="round"/>` },
   { name: "Carrauntoohil", x: 60.5, y: 344, svg:
     LM_SHADOW + `<path d="M-14 5 L-7 -6 L-4 -3 L1 -15 L7 -5 L9 -7 L14 5 Z" fill="#958d7f"/>
      <path d="M1 -15 L7 -5 L9 -7 L14 5 L4 5 Z" fill="#746c60"/>
@@ -645,8 +653,8 @@ function buildLandmarks(){
   PEAKS.forEach(([x, y, w, h]) => { const n = el("g", { "data-lm": 1, "data-x": x, "data-y": y }, g); n.innerHTML = `<g transform="scale(1.15)"><ellipse cx="0" cy="5.5" rx="${w}" ry="2" fill="#0d2b23" opacity=".13"/>` + PEAK(w, h, true) + `</g>`; });
   LANDMARKS.forEach(m => {
     const n = el("g", { "data-lm": 1, "data-x": m.x, "data-y": m.y }, g);
-    n.innerHTML = `<g transform="scale(1.2)">${m.svg}</g>`;
-    const sg = el("g", { class: "lmsign", transform: m.below ? "translate(0,18)" : `translate(0,${m.sy || -32})` }, n);
+    n.innerHTML = `<g transform="scale(${m.sc || 1.2})">${m.svg}</g>`;
+    const sg = el("g", { class: "lmsign", transform: m.below ? `translate(0,${m.sy || 18})` : `translate(0,${m.sy || -32})` }, n);
     const r = el("rect", { x: -20, y: -6.5, width: 40, height: 11.5, rx: 2 }, sg);
     const t = el("text", { y: 1.9 }, sg); t.textContent = m.name.toUpperCase();
     let w = 40; try { w = t.getComputedTextLength() + 9; } catch(e){}
